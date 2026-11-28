@@ -364,10 +364,20 @@ namespace Lab8
             {
                 if (!File.Exists(tbPath.Text)) { MessageBox.Show("Сначала создайте или откройте файл"); return; }
                 string text = File.ReadAllText(tbPath.Text, Encoding.UTF8);
-                var ms = Regex.Matches(text, @"(?<!\d)[1-9]\d{5}(?!\d)");
-                tbOut.Text = ms.Count == 0
+                var result = new List<string>();
+                foreach (Match m in Regex.Matches(text, @"\d+"))
+                {
+                    string digits = m.Value;
+                    if (digits.Length % 6 != 0) continue;           
+                    for (int i = 0; i < digits.Length; i += 6)
+                    {
+                        string part = digits.Substring(i, 6);
+                        if (part[0] != '0') result.Add(part);     
+                    }
+                }
+                tbOut.Text = result.Count == 0
                     ? "Индексы не найдены"
-                    : string.Join("\r\n", ms.Cast<Match>().Select(m => m.Value)) + "\r\n\r\nВсего: " + ms.Count;
+                    : string.Join("\r\n", result) + "\r\n\r\nВсего: " + result.Count;
             };
         }
     }
