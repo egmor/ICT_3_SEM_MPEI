@@ -86,7 +86,7 @@ namespace Lab8
                 if (char.IsDigit(e.KeyChar))
                 {
                     int digits = tbA.Text.Count(char.IsDigit);
-                    if (digits >= 2 && tbA.SelectedText.Length == 0)
+                    if (digits >= 4 && tbA.SelectedText.Length == 0)
                         e.Handled = true;
                 }
             };
@@ -196,7 +196,7 @@ namespace Lab8
     {
         TextBox tbRows, tbCols; DataGridView g1, g2;
         static readonly Random rnd = new Random();
-        public Array2Form() : base("Двумерный массив (вар. 14)", 700, 420, 120, 30, 45)
+        public Array2Form() : base("Двумерный массив (вар. 14) [максимальный размер 9x9]", 700, 320, 120, 30, 45)
         {
             Add(new Label(), 15, 20, 80, 20, "Строк:");
             tbRows = Add(new TextBox(), 95, 17, 50, 23);
@@ -232,7 +232,7 @@ namespace Lab8
         }
         DataGridView MakeGrid(int x, int y)
         {
-            var g = Add(new DataGridView(), x, y, 330, 320);
+            var g = Add(new DataGridView(), x, y, 318, 228);
             g.AllowUserToAddRows = false; g.ReadOnly = true; g.RowHeadersVisible = false;
             g.ColumnHeadersVisible = false;
             g.BackgroundColor = Color.White;
