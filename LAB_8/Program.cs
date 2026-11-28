@@ -14,7 +14,6 @@ namespace Lab8
         }
     }
 
-    // ---------- базовая форма с удобным добавлением элементов ----------
     class BaseForm : Form
     {
         protected BaseForm(string title, int w, int h, int rgb1, int rgd2, int rgb3)
@@ -65,7 +64,6 @@ namespace Lab8
     }
 
     // ---------- 1. Линейная программа ----------
-    // Z(A) = cos(A) + sin(A) + cos(3A) + sin(3A), A в радианах.
     class LinearForm : BaseForm
     {
         TextBox tbA; Label lbZ;
@@ -140,8 +138,6 @@ namespace Lab8
     }
 
     // ---------- 3. Одномерный массив ----------
-    // Вар. 14: вещественный, сортировка выбором,
-    // задание: произведение элементов с нечётными номерами (номера 1,3,5,... => индексы 0,2,4,...)
     class Array1Form : BaseForm
     {
         TextBox textBox1, tbSrc, tbSorted; Label lbRes;
@@ -196,8 +192,6 @@ namespace Lab8
     }
 
     // ---------- 4. Двумерный массив ----------
-    // Вар. 14: поменять местами первый положительный и первый отрицательный
-    // элементы каждого столбца целочисленной прямоугольной матрицы.
     class Array2Form : BaseForm
     {
         TextBox tbRows, tbCols; DataGridView g1, g2;
@@ -283,13 +277,13 @@ namespace Lab8
 
             for (int j = 0; j < m; j++)
             {
-                int p = -1, q = -1;                       // индексы первого >0 и первого <0
+                int p = -1, q = -1;                      
                 for (int i = 0; i < n && (p < 0 || q < 0); i++)
                 {
                     if (p < 0 && a[i, j] > 0) p = i;
                     if (q < 0 && a[i, j] < 0) q = i;
                 }
-                if (p >= 0 && q >= 0)                      // если есть оба — меняем
+                if (p >= 0 && q >= 0)                    
                     (a[p, j], a[q, j]) = (a[q, j], a[p, j]);
             }
             Fill(g2, a);
@@ -297,7 +291,6 @@ namespace Lab8
     }
 
     // ---------- 5. Строки ----------
-    // Вар. 14: вывести слова текста, начинающиеся и оканчивающиеся на гласные буквы.
     class StringsForm : BaseForm
     {
         TextBox tbIn, tbOut;
@@ -335,7 +328,6 @@ namespace Lab8
     }
 
     // ---------- 6. Регулярные выражения ----------
-    // Вар. 14: найти все почтовые индексы (РФ: 6 цифр, первая не 0).
     class RegexForm : BaseForm
     {
         TextBox tbPath, tbOut;
