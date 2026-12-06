@@ -10,7 +10,8 @@ namespace Lab8
         static void Main()
         {
             Application.EnableVisualStyles();
-            Application.Run(new MenuForm());
+            Application.Run(new SplashForm());  
+            Application.Run(new MenuForm());   
         }
     }
 
@@ -34,6 +35,29 @@ namespace Lab8
         protected static void DigitsOnly(object s, KeyPressEventArgs e)
         {
             if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar)) e.Handled = true;
+        }
+    }
+
+    // ---------- загрузочный экран ----------
+    class SplashForm : BaseForm
+    {
+        public SplashForm() : base("miricia", 800, 340, 0, 0, 0)
+        {
+            FormBorderStyle = FormBorderStyle.None; ClientSize = new Size(800, 340);
+
+            var logo = Add(new PictureBox(), 50, 0, 700, 270);
+            logo.SizeMode = PictureBoxSizeMode.Zoom;
+            string path = Path.Combine(Application.StartupPath, "loading_screen.png");
+            if (File.Exists(path)) logo.Image = Image.FromFile(path);
+
+            var bar = Add(new ProgressBar(), 50, 270, 700, 16);
+            var timer = new System.Windows.Forms.Timer { Interval = 20 };   
+            timer.Tick += (s, e) =>
+            {
+                if (bar.Value >= 100) { timer.Stop(); Close(); }
+                else bar.Value += 2;
+            };
+            timer.Start();
         }
     }
 
@@ -79,7 +103,7 @@ namespace Lab8
             lbZ = Add(new Label(), 35, 65, 300, 25, "Z = ");
             calc.Click += (s, e) => Calc();
             clr.Click += (s, e) => { tbA.Clear(); lbZ.Text = "Z = "; tbA.Focus(); };
-            tbA.TextChanged += (s, e) => lbZ.Text = "Z = "; 
+            tbA.TextChanged += (s, e) => lbZ.Text = "Z = ";
 
             tbA.KeyPress += (s, e) =>
             {
@@ -174,7 +198,7 @@ namespace Lab8
             { MessageBox.Show("Введите n от 1 до 99"); return; }
 
             double[] a = new double[n];
-            for (int i = 0; i < n; i++) a[i] = Math.Round(rnd.NextDouble() * 20 - 10, 2); // [-10; 10]
+            for (int i = 0; i < n; i++) a[i] = Math.Round(rnd.NextDouble() * 20 - 10, 2);
             tbSrc.Text = string.Join("; ", a.Select(x => x.ToString("F2")));
 
             double prod = 1;
@@ -195,15 +219,27 @@ namespace Lab8
     class Array2Form : BaseForm
     {
         TextBox tbRows, tbCols; DataGridView g1, g2;
+        int[,] src, res;                                  
+        enum Stage { Empty, Filled, Done, Marked }        
+        Stage stage = Stage.Empty;
         static readonly Random rnd = new Random();
+
+        static bool isComplete = true;
         public Array2Form() : base("Двумерный массив (вар. 14) [максимальный размер 9x9]", 700, 320, 120, 30, 45)
         {
             Add(new Label(), 15, 20, 80, 20, "Строк:");
             tbRows = Add(new TextBox(), 95, 17, 50, 23);
             Add(new Label(), 150, 20, 110, 20, "Столбцов:");
-            tbCols = Add(new TextBox(), 260, 17, 50, 23); 
-            var go = Add(new Button(), 500, 15, 180, 50, "Выполнить");
+            tbCols = Add(new TextBox(), 260, 17, 50, 23);
+            var fill = Add(new Button(), 320, 12, 120, 40, "Заполнить\nслучайными");
+            fill.BackColor = Color.FromArgb(0, 120, 215);
+            var go = Add(new Button(), 445, 12, 120, 40, "Выполнить");
             go.BackColor = Color.FromArgb(0, 200, 0);
+            var mark = Add(new Button(), 570, 12, 120, 40, "Подсветить\nизменённые");
+            mark.BackColor = Color.FromArgb(200, 120, 0);
+            fill.Font = go.Font = mark.Font = new Font("Consolas", 10);
+            fill.Click += (s, e) => FillRandom();
+            mark.Click += (s, e) => HighlightChanged();
             Add(new Label(), 15, 55, 200, 20, "Исходная матрица:");
             g1 = MakeGrid(15, 75);
             Add(new Label(), 355, 55, 200, 20, "Результат:");
@@ -228,7 +264,7 @@ namespace Lab8
                         e.Handled = true;
                 }
             };
-            go.Click += (s, e) => Run();
+            if (isComplete) go.Click += (s, e) => Run(isComplete);
         }
         DataGridView MakeGrid(int x, int y)
         {
@@ -254,7 +290,7 @@ namespace Lab8
             g.Rows.Clear(); g.Columns.Clear();
             for (int j = 0; j < m; j++)
             {
-                int idx = g.Columns.Add("c" + j, "");   // Add возвращает индекс, а не столбец
+                int idx = g.Columns.Add("c" + j, "");   
                 g.Columns[idx].Width = 35;
             }
             for (int i = 0; i < n; i++)
@@ -264,29 +300,76 @@ namespace Lab8
                 g.Rows.Add(row);
             }
         }
-        void Run()
+        bool ReadSize(out int n, out int m)
         {
-            if (!int.TryParse(tbRows.Text, out int n) || !int.TryParse(tbCols.Text, out int m)
+            if (!int.TryParse(tbRows.Text, out n) || !int.TryParse(tbCols.Text, out m)
                 || n < 1 || m < 1 || n > 9 || m > 9)
-            { MessageBox.Show("Введите размеры от 1 до 9"); return; }
-
-            int[,] a = new int[n, m];
+            { MessageBox.Show("Введите размеры от 1 до 9"); n = m = 0; return false; }
+            return true;
+        }
+        void FillRandom()
+        {
+            if (!ReadSize(out int n, out int m)) return;
+            src = new int[n, m];
             for (int i = 0; i < n; i++)
-                for (int j = 0; j < m; j++) a[i, j] = rnd.Next(-9, 10);
-            Fill(g1, a);
+                for (int j = 0; j < m; j++) src[i, j] = rnd.Next(-9, 10);
+            res = null;
+            Fill(g1, src);
+            g2.Rows.Clear(); g2.Columns.Clear();
+            stage = Stage.Filled;
+        }
+        void HighlightChanged()
+        {
+            switch (stage)
+            {
+                case Stage.Empty:
+                    MessageBox.Show("Сначала заполните таблицу случайными числами и нажмите «Выполнить»"); return;
+                case Stage.Filled:
+                    MessageBox.Show("Сначала нажмите «Выполнить»"); return;
+                case Stage.Marked:
+                    MessageBox.Show("Изменённые элементы уже подсвечены. Заполните таблицу новыми числами"); return;
+            }
 
+            int count = 0;
+            for (int i = 0; i < src.GetLength(0); i++)
+                for (int j = 0; j < src.GetLength(1); j++)
+                    if (src[i, j] != res[i, j])
+                    {
+                        var c = g2.Rows[i].Cells[j];
+                        c.Style.BackColor = Color.FromArgb(252, 237, 194);
+                        c.Style.SelectionBackColor = Color.FromArgb(250, 224, 150);
+                        count++;
+                    }
+            g2.ClearSelection();
+            stage = Stage.Marked;
+            if (count == 0) MessageBox.Show("Изменённых элементов нет");
+        }
+        void Run(bool isComplete)
+        {
+            if (stage == Stage.Empty)
+            { MessageBox.Show("Сначала заполните таблицу случайными числами"); return; }
+            if (stage != Stage.Filled)
+            { MessageBox.Show("Таблица уже обработана. Заполните её новыми числами"); return; }
+            if (!ReadSize(out int n, out int m)) return;
+            if (n != src.GetLength(0) || m != src.GetLength(1))
+            { MessageBox.Show("Размеры в полях не совпадают с таблицей. Заполните таблицу новыми числами"); return; }
+
+            int[,] a = (int[,])src.Clone();
             for (int j = 0; j < m; j++)
             {
-                int p = -1, q = -1;                      
+                int p = -1, q = -1;
                 for (int i = 0; i < n && (p < 0 || q < 0); i++)
                 {
                     if (p < 0 && a[i, j] > 0) p = i;
                     if (q < 0 && a[i, j] < 0) q = i;
                 }
-                if (p >= 0 && q >= 0)                    
+                if (p >= 0 && q >= 0)
                     (a[p, j], a[q, j]) = (a[q, j], a[p, j]);
             }
+            res = a;
             Fill(g2, a);
+            stage = Stage.Done;
+            isComplete = true;
         }
     }
 
@@ -339,7 +422,7 @@ namespace Lab8
             create.BackColor = Color.FromArgb(0, 120, 215);
             var open = Add(new Button(), 185, 50, 160, 27, "Открыть файл");
             open.BackColor = Color.FromArgb(125, 125, 125);
-            var find = Add(new Button(), 355, 50, 160, 27, "Найти индексы");
+            var find = Add(new Button(), 355, 50, 160, 27, "Найти индекс");
             find.BackColor = Color.FromArgb(0, 200, 0);
             tbOut = Add(new TextBox(), 15, 95, 500, 280);
             tbOut.Multiline = true; tbOut.ReadOnly = true; tbOut.ScrollBars = ScrollBars.Vertical;
@@ -368,11 +451,11 @@ namespace Lab8
                 foreach (Match m in Regex.Matches(text, @"\d+"))
                 {
                     string digits = m.Value;
-                    if (digits.Length % 6 != 0) continue;           
+                    if (digits.Length % 6 != 0) continue;
                     for (int i = 0; i < digits.Length; i += 6)
                     {
                         string part = digits.Substring(i, 6);
-                        if (part[0] != '0') result.Add(part);     
+                        if (part[0] != '0') result.Add(part);
                     }
                 }
                 tbOut.Text = result.Count == 0
