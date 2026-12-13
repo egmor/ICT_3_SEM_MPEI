@@ -1,0 +1,68 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ClassDiagram MajorVersion="1" MinorVersion="1">
+  <Class Name="Inspector">
+    <Position X="0.5" Y="0.5" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</HashCode>
+      <FileName>LAB_9.cpp</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="Mechanism" Collapsed="true">
+    <Position X="6.75" Y="3" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AAQCAggEAAABAAAAAAAAAAABAAAVAAggAAIAAAIAIAA=</HashCode>
+      <FileName>LAB_9.cpp</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="Part" Collapsed="true">
+    <Position X="9" Y="5.25" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>QAQBgAIAKAAAAAAAQAEAARAAACQRACCgAAAgAABABgA=</HashCode>
+      <FileName>LAB_9.cpp</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="Passport">
+    <Position X="0.75" Y="2.75" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AAAAAAAAAAIAAAAAABAAAAAAAAAAABAACAAAAAQCAAg=</HashCode>
+      <FileName>LAB_9.cpp</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="Product" Collapsed="true">
+    <Position X="6" Y="1" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AgQCgAAACAAAIAAABAABAAAAAAAxAABAAAAEgAAAIgQ=</HashCode>
+      <FileName>LAB_9.cpp</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="Unit" Collapsed="true">
+    <Position X="3" Y="2.75" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AIUAABEACADAEAAAYAQQAAAQBgERAAAAAAAAAAAAAQA=</HashCode>
+      <FileName>LAB_9.cpp</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="Worker" Collapsed="true">
+    <Position X="11" Y="2" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AAAAABAAAAAAAAAAAAAAAAAAAAAgAAAAAAAEAAAAIAA=</HashCode>
+      <FileName>LAB_9.cpp</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="Gearbox" Collapsed="true">
+    <Position X="3.5" Y="5.25" Width="1.5" />
+    <InheritanceLine Type="Unit" ManuallyRouted="true">
+      <Path>
+        <Point X="3.75" Y="3.441" />
+        <Point X="3.75" Y="4.875" />
+        <Point X="4.25" Y="4.875" />
+        <Point X="4.25" Y="5.25" />
+      </Path>
+    </InheritanceLine>
+    <TypeIdentifier>
+      <HashCode>AAQEAgIgAAAIAAAAAAAAAAAAAAARAAAIAAAgAAAAAAA=</HashCode>
+      <FileName>LAB_9.cpp</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Font Name="Segoe UI" Size="9" />
+</ClassDiagram>
