@@ -51,7 +51,7 @@ namespace Lab8
             if (File.Exists(path)) logo.Image = Image.FromFile(path);
 
             var bar = Add(new ProgressBar(), 50, 270, 700, 16);
-            var timer = new System.Windows.Forms.Timer { Interval = 20 };   
+            var timer = new System.Windows.Forms.Timer { Interval = 30 };   
             timer.Tick += (s, e) =>
             {
                 if (bar.Value >= 100) { timer.Stop(); Close(); }
@@ -91,7 +91,7 @@ namespace Lab8
     class LinearForm : BaseForm
     {
         TextBox tbA; Label lbZ;
-        public LinearForm() : base("Линейная программа", 500, 115, 30, 0, 0)
+        public LinearForm() : base("Лин. программа Z = cos(A) + sin(A) + cos(3*A) + sin(3*A)", 500, 115, 30, 0, 0)
         {
             Add(new Label(), 35, 20, 30, 20, "A");
             tbA = Add(new TextBox(), 70, 17, 120, 23);
@@ -225,7 +225,7 @@ namespace Lab8
         static readonly Random rnd = new Random();
 
         static bool isComplete = true;
-        public Array2Form() : base("Двумерный массив (вар. 14) [максимальный размер 9x9]", 700, 320, 120, 30, 45)
+        public Array2Form() : base("Двумерный массив [максимальный размер 9x9]", 700, 320, 120, 30, 45)
         {
             Add(new Label(), 15, 20, 80, 20, "Строк:");
             tbRows = Add(new TextBox(), 95, 17, 50, 23);
