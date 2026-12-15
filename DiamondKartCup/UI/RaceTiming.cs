@@ -9,7 +9,7 @@ namespace DiamondKartCup.UI
     {
         private const int FirstRowY = 64;
         private const int SecondRowY = 105;
-        private readonly CompetitorRun player;
+        private CompetitorRun player;
         private readonly CompetitorRun opponent;
         private readonly Panel playerRow;
         private readonly Panel opponentRow;
@@ -35,6 +35,8 @@ namespace DiamondKartCup.UI
             opponentRow = AddRow("Apex", session.OpponentConfig.Pilot, session.OpponentColor, false, out opponentPlace, out opponentGap);
             UpdateTime(0);
         }
+
+        public void SetPlayerRun(CompetitorRun run) => player = run;
 
         public void UpdateTime(double seconds)
         {

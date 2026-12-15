@@ -27,6 +27,18 @@ namespace DiamondKartCup.UI
             ShowMenu();
         }
 
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (current is RaceScreen race && (keyData & Keys.KeyCode) == Keys.Space)
+            {
+                // Бит 30 отличает первое нажатие от автоповтора уже зажатой клавиши.
+                if ((msg.LParam.ToInt64() & (1L << 30)) == 0)
+                    race.PressStart();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
         private void Swap(Control next)
         {
             SuspendLayout();
@@ -74,9 +86,9 @@ namespace DiamondKartCup.UI
             Swap(garage);
         }
 
-        private void ShowResults(double playerTime, double opponentTime)
+        private void ShowResults(RaceResult race)
         {
-            var result = new ResultScreen(session, playerTime, opponentTime);
+            var result = new ResultScreen(session, race);
             result.MenuRequested += (s, e) => ShowMenu();
             Swap(result);
         }

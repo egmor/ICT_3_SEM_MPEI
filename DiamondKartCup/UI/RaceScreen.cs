@@ -8,29 +8,31 @@ namespace DiamondKartCup.UI
 {
     internal sealed class RaceScreen : UserControl
     {
-        private const double CountdownSeconds = 3;
         private readonly TrackView view = new TrackView();
         private readonly Timer timer = new Timer();
         private readonly Stopwatch watch = new Stopwatch();
+        private readonly RaceStart start = new RaceStart(0.65 + Random.Shared.NextDouble() * 1.15);
         private readonly RacePlayback playback = new RacePlayback();
         private readonly Label clock;
         private readonly RaceTiming timing;
-        private readonly CompetitorRun player;
+        private readonly CompetitorRun playerLap;
+        private CompetitorRun player;
         private readonly CompetitorRun opponent;
-        private readonly double endTime;
+        private readonly Label startHint;
+        private int selectedSpeed = 1;
 
-        public event Action<double, double> Finished;
+        public event Action<RaceResult> Finished;
 
         public RaceScreen(GameSession session)
         {
             BackColor = Theme.Bg;
-            player = RaceSimulator.Run(session.PlayerConfig, session.Track);
+            playerLap = RaceSimulator.Run(session.PlayerConfig, session.Track);
+            player = playerLap.WithStartDelay(RaceStart.ReactionLimitSeconds);
             opponent = RaceSimulator.Run(session.OpponentConfig, session.Track);
-            endTime = Math.Max(player.TotalTime, opponent.TotalTime);
 
             view.Bounds = new Rectangle(16, 16, 894, 708);
             view.Setup(session.Track, player, opponent, session.PlayerColor, session.OpponentColor, "ВЫ", "СОПЕРНИК");
-            view.Banner = "3";
+            view.StartLights = 0;
             Controls.Add(view);
 
             var heading = Theme.Lbl("Круг 1 из 1", 23, Theme.Fg, FontStyle.Bold);
@@ -49,6 +51,11 @@ namespace DiamondKartCup.UI
             timing = new RaceTiming(session, player, opponent) { Bounds = new Rectangle(926, 349, 238, 150) };
             Controls.Add(timing);
             AddPlaybackControls();
+
+            startHint = Theme.Lbl("Нажмите пробел после выключения огней.\r\nСлишком рано или позже 1 с — DSQ.", 10, Theme.Muted);
+            startHint.Bounds = new Rectangle(930, 626, 230, 72);
+            Controls.Add(startHint);
+
             timer.Interval = 16;
             timer.Tick += OnTick;
         }
@@ -87,7 +94,9 @@ namespace DiamondKartCup.UI
                 button.AccessibleName = $"Скорость просмотра ×{speed}";
                 button.Click += (s, e) =>
                 {
-                    playback.SetSpeed(speed, watch.Elapsed.TotalSeconds - CountdownSeconds);
+                    selectedSpeed = speed;
+                    if (start.ReactionTime.HasValue)
+                        playback.SetSpeed(speed, watch.Elapsed.TotalSeconds - start.SignalTime.Value);
                     RefreshButtons();
                 };
                 buttons[i] = button;
@@ -99,7 +108,7 @@ namespace DiamondKartCup.UI
             {
                 for (int i = 0; i < buttons.Length; i++)
                 {
-                    bool selected = speeds[i] == playback.Speed;
+                    bool selected = speeds[i] == selectedSpeed;
                     buttons[i].BackColor = selected ? Theme.Accent : Theme.Card;
                     buttons[i].FlatAppearance.MouseOverBackColor = selected ? Theme.Accent : Theme.CardHi;
                     buttons[i].AccessibleDescription = selected ? "Выбрано" : "";
@@ -107,18 +116,58 @@ namespace DiamondKartCup.UI
             }
         }
 
+        public void PressStart()
+        {
+            if (!watch.IsRunning || start.ReactionTime.HasValue) return;
+
+            double now = watch.Elapsed.TotalSeconds;
+            start.Press(now);
+            if (start.Penalty != StartPenalty.None)
+            {
+                Finish(new RaceResult(null, null, null, start.Penalty));
+                return;
+            }
+
+            double reaction = start.ReactionTime.Value;
+            player = playerLap.WithStartDelay(reaction);
+            view.SetPlayerRun(player);
+            timing.SetPlayerRun(player);
+            playback.SetSpeed(selectedSpeed, reaction);
+            startHint.Text = $"Реакция   +{Theme.Num(reaction, 2)} с";
+            UpdateRace(now);
+        }
+
         private void OnTick(object sender, EventArgs e)
         {
-            double elapsed = watch.Elapsed.TotalSeconds - CountdownSeconds;
-            double time = Math.Min(playback.TimeAt(elapsed), endTime);
-            view.Banner = elapsed < 0 ? Math.Ceiling(-elapsed).ToString() : elapsed < 0.65 ? "СТАРТ" : "";
+            double now = watch.Elapsed.TotalSeconds;
+            start.Update(now);
+            if (start.Penalty != StartPenalty.None)
+            {
+                Finish(new RaceResult(null, null, null, start.Penalty));
+                return;
+            }
+            UpdateRace(now);
+        }
+
+        private void UpdateRace(double now)
+        {
+            double end = Math.Max(player.TotalTime, opponent.TotalTime);
+            double elapsed = start.SignalTime is double signal ? now - signal : 0;
+            double time = Math.Min(playback.TimeAt(elapsed), end);
+            view.StartLights = start.ReactionTime.HasValue ? null : start.LitLightsAt(now);
+            view.StartSignal = start.SignalTime.HasValue;
             view.SimTime = time;
             clock.Text = Theme.Num(time, 2) + " с";
             timing.UpdateTime(time);
-            if (time < endTime) return;
+            if (start.ReactionTime.HasValue && time >= end)
+                Finish(new RaceResult(player.TotalTime, opponent.TotalTime, start.ReactionTime));
+        }
 
+        private void Finish(RaceResult result)
+        {
             timer.Stop();
-            Finished?.Invoke(player.TotalTime, opponent.TotalTime);
+            watch.Stop();
+            Finished?.Invoke(result);
         }
 
         protected override void Dispose(bool disposing)

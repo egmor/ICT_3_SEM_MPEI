@@ -9,21 +9,28 @@ namespace DiamondKartCup.UI
     {
         public event EventHandler MenuRequested;
 
-        public ResultScreen(GameSession session, double playerTime, double opponentTime)
+        public ResultScreen(GameSession session, RaceResult race)
         {
             BackColor = Theme.Bg;
-            bool won = playerTime <= opponentTime;
+            bool disqualified = race.Penalty != StartPenalty.None;
+            bool won = !disqualified && race.PlayerTime <= race.OpponentTime;
             int playerCost = session.PlayerConfig.TotalCost;
             int opponentCost = session.OpponentConfig.TotalCost;
             char grade = RaceRating.For(won, playerCost, opponentCost);
 
-            var title = Theme.Lbl(won ? "Вы выиграли" : "Вы проиграли", 36, Theme.Fg,
+            var title = Theme.Lbl(disqualified ? "Дисквалификация" : won ? "Вы выиграли" : "Вы проиграли", 36, Theme.Fg,
                 FontStyle.Bold, ContentAlignment.MiddleCenter);
             title.Bounds = new Rectangle(110, 30, 960, 85);
             Controls.Add(title);
 
-            var gap = Theme.Lbl($"Разница   {Theme.Num(Math.Abs(playerTime - opponentTime), 2)} с",
-                15, Theme.Muted, align: ContentAlignment.MiddleCenter);
+            string raceSummary = race.Penalty switch
+            {
+                StartPenalty.FalseStart => "Фальстарт — пробел нажат до выключения огней",
+                StartPenalty.MissedStart => "Пропущен старт — прошло больше 1 секунды",
+                _ => $"Разница   {Theme.Num(Math.Abs(race.PlayerTime.Value - race.OpponentTime.Value), 2)} с" +
+                    $"   ·   Реакция   +{Theme.Num(race.ReactionTime.Value, 2)} с"
+            };
+            var gap = Theme.Lbl(raceSummary, 15, Theme.Muted, align: ContentAlignment.MiddleCenter);
             gap.Bounds = new Rectangle(110, 115, 960, 40);
             Controls.Add(gap);
             var rating = Theme.Lbl($"Оценка {grade}   ·   {RaceRating.Describe(grade)}", 17, won ? Theme.Gold : Theme.Bad,
@@ -31,8 +38,8 @@ namespace DiamondKartCup.UI
             rating.Bounds = new Rectangle(110, 160, 960, 43);
             Controls.Add(rating);
 
-            AddSummary(55, "Ваш болид", session.PlayerConfig, playerTime);
-            AddSummary(607, "Соперник", session.OpponentConfig, opponentTime);
+            AddSummary(55, "Ваш болид", session.PlayerConfig, disqualified ? "DSQ" : FormatTime(race.PlayerTime));
+            AddSummary(607, "Соперник", session.OpponentConfig, FormatTime(race.OpponentTime));
 
             int difference = playerCost - opponentCost;
             string comparison = difference == 0 ? "Обе сборки стоят одинаково" :
@@ -47,11 +54,14 @@ namespace DiamondKartCup.UI
             Controls.Add(menu);
         }
 
-        private void AddSummary(int x, string heading, KartConfig kart, double seconds)
+        private static string FormatTime(double? seconds) =>
+            seconds.HasValue ? Theme.Num(seconds.Value, 2) + " с" : "—";
+
+        private void AddSummary(int x, string heading, KartConfig kart, string time)
         {
             var card = new Panel { Bounds = new Rectangle(x, 220, 518, 307), BackColor = Theme.Card };
             Controls.Add(card);
-            var title = Theme.Lbl($"{heading}   ·   {Theme.Num(seconds, 2)} с", 20, Theme.Fg, FontStyle.Bold);
+            var title = Theme.Lbl($"{heading}   ·   {time}", 20, Theme.Fg, FontStyle.Bold);
             title.Bounds = new Rectangle(22, 16, 470, 55);
             card.Controls.Add(title);
             var drive = kart.CreatePowertrain();

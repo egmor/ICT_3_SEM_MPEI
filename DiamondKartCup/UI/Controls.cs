@@ -55,7 +55,10 @@ namespace DiamondKartCup.UI
         private double simTime;
         private readonly List<PointF> trailA = new List<PointF>();
         private readonly List<PointF> trailB = new List<PointF>();
-        public string Banner { get; set; }
+        public int? StartLights { get; set; }
+        public bool StartSignal { get; set; }
+
+        public void SetPlayerRun(CompetitorRun player) => runA = player;
 
         private static Bitmap LoadMap()
         {
@@ -158,12 +161,31 @@ namespace DiamondKartCup.UI
                 }
             }
 
-            if (!string.IsNullOrEmpty(Banner))
+            if (StartLights is int lights) DrawStartLights(g, lights);
+        }
+
+        private void DrawStartLights(Graphics g, int lit)
+        {
+            const int diameter = 40, spacing = 54;
+            const int groupWidth = (RaceStart.LightCount - 1) * spacing + diameter;
+            float x = (Width - groupWidth) / 2f;
+            using var panel = new SolidBrush(Color.FromArgb(240, 16, 18, 24));
+            using var red = new SolidBrush(Color.FromArgb(255, 48, 48));
+            using var dark = new SolidBrush(Color.FromArgb(65, 68, 74));
+            using var outline = new Pen(Color.FromArgb(126, 130, 139), 1.5f);
+            Gfx.FillRound(g, panel, new RectangleF(x - 20, 18, groupWidth + 40, 108), 12);
+
+            for (int i = 0; i < RaceStart.LightCount; i++)
             {
-                var r = new RectangleF(Width / 2f - 150, 18, 300, 56);
-                using (var br = new SolidBrush(Color.FromArgb(200, 16, 18, 24))) Gfx.FillRound(g, br, r, 12);
-                Gfx.Text(g, Banner, Theme.F(26f, FontStyle.Bold), Theme.Fg, r, StringAlignment.Center);
+                var lamp = new RectangleF(x + i * spacing, 34, diameter, diameter);
+                g.FillEllipse(i < lit ? red : dark, lamp);
+                g.DrawEllipse(outline, lamp);
             }
+
+            using var font = Theme.F(13, FontStyle.Bold);
+            string prompt = StartSignal ? "ПРОБЕЛ!" : "Ждите выключения огней";
+            Gfx.Text(g, prompt, font, StartSignal ? Theme.Gold : Theme.Fg,
+                new RectangleF(x - 20, 82, groupWidth + 40, 29), StringAlignment.Center);
         }
 
         private static void DrawTrail(Graphics g, List<PointF> trail, Color c)

@@ -12,7 +12,6 @@ namespace DiamondKartCup.UI
     {
         private readonly Label message;
         private readonly Button save;
-        private readonly Button cancel;
         private int rowY = 24;
         private TextBox firstField;
 
@@ -31,7 +30,7 @@ namespace DiamondKartCup.UI
             message = Theme.Lbl("", 11, Theme.Bad);
             message.Bounds = new Rectangle(24, 474, 592, 72);
             Controls.Add(message);
-            cancel = Theme.Btn("Отмена", Theme.Card, Theme.Fg);
+            var cancel = Theme.Btn("Отмена", Theme.Card, Theme.Fg);
             cancel.DialogResult = DialogResult.Cancel;
             cancel.Bounds = new Rectangle(24, 558, 168, 42);
             Controls.Add(cancel);
@@ -175,16 +174,14 @@ namespace DiamondKartCup.UI
             });
         }
 
-        public static CatalogEntry<Pilot> CreatePilot(IWin32Window owner, CatalogEntry<Pilot> selected = null)
+        public static CatalogEntry<Pilot> CreatePilot(IWin32Window owner)
         {
-            using var editor = new PartEditor(selected == null ? "Создать пилота" : "Характеристики пилота");
-            var initial = selected?.Value ?? new Pilot("Мой пилот", 88, 65);
-            string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
-            var name = editor.Field("Имя и фамилия пилота", initial.Name, 28);
-            var skill = editor.Field("Повороты (50–99)", Number(initial.Skill), 2, true);
-            var launch = editor.Field("Старт (50–99)", Number(initial.LaunchSkill), 2, true);
-            var brake = editor.Field("Торможение (50–99)", Number(initial.BrakingSkill), 2, true);
-            var weight = editor.Field("Вес, кг (55–90)", Number(initial.WeightKg), 5, true, true);
+            using var editor = new PartEditor("Создать пилота");
+            var name = editor.Field("Имя и фамилия пилота", "Мой пилот", 28);
+            var skill = editor.Field("Повороты (50–99)", "88", 2, true);
+            var launch = editor.Field("Старт (50–99)", "75", 2, true);
+            var brake = editor.Field("Торможение (50–99)", "75", 2, true);
+            var weight = editor.Field("Вес, кг (55–90)", "65", 5, true, true);
             var hint = Theme.Lbl("Высокий навык поворотов помогает поддерживать скорость.\r\nТорможение позволяет позже сбросить скорость перед поворотом,\r\nа навык старта даёт преимущество на первых метрах.", 10, Theme.Muted);
             hint.Bounds = new Rectangle(24, editor.rowY, 592, 60);
             editor.Controls.Add(hint);
@@ -193,18 +190,6 @@ namespace DiamondKartCup.UI
             editor.AddHelp(launch, "Старт", PartParameter.Launch);
             editor.AddHelp(brake, "Торможение", PartParameter.Braking);
             editor.AddHelp(weight, "Вес пилота", PartParameter.Weight);
-
-            if (selected != null)
-            {
-                foreach (Control control in editor.Controls)
-                    if (control is TextBox input) input.ReadOnly = true;
-                editor.save.Visible = false;
-                editor.cancel.Text = "Закрыть";
-                editor.AcceptButton = editor.cancel;
-                editor.ActiveControl = editor.cancel;
-                editor.ShowDialog(owner);
-                return null;
-            }
 
             return editor.Edit(owner, () =>
             {

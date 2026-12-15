@@ -308,8 +308,6 @@ namespace DiamondKartCup.UI
                 RefreshPreparation();
             };
             list.SelectedIndexChanged += (s, e) => RefreshPreparation();
-            AddButton(page, "Параметры пилота", 786, 318, 306, 48, Theme.Card,
-                () => PartEditor.CreatePilot(FindForm(), (CatalogEntry<Pilot>)list.SelectedItem));
             AddButton(page, "Создать пилота", 0, 456, 420, 55, Theme.Card,
                 () => AddCreated(workshop.Pilots, list, () => PartEditor.CreatePilot(FindForm())));
             RefreshPreparation();

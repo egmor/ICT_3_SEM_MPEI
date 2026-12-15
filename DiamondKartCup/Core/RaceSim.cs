@@ -6,14 +6,18 @@ namespace DiamondKartCup.Core
     {
         private readonly double spacing;
         private readonly double[] times;
-        public double TotalTime => times[^1];
+        private readonly double startDelay;
+        public double TotalTime => startDelay + times[^1];
         private double TrackLength => spacing * (times.Length - 1);
 
-        internal CompetitorRun(double spacing, double[] times)
+        internal CompetitorRun(double spacing, double[] times, double startDelay = 0)
         {
             this.spacing = spacing;
             this.times = times;
+            this.startDelay = startDelay;
         }
+
+        internal CompetitorRun WithStartDelay(double seconds) => new CompetitorRun(spacing, times, seconds);
 
         // Отставание по времени прохождения одной и той же точки круга.
         public double GapToLeader(double time, CompetitorRun leader)
@@ -31,23 +35,24 @@ namespace DiamondKartCup.Core
 
         public double DistanceAt(double time)
         {
-            if (time <= 0) return 0;
-            if (time >= TotalTime) return TrackLength;
+            double elapsed = time >= TotalTime ? times[^1] : time - startDelay;
+            if (elapsed <= 0) return 0;
+            if (elapsed >= times[^1]) return TrackLength;
 
-            int index = Array.BinarySearch(times, time);
+            int index = Array.BinarySearch(times, elapsed);
             if (index >= 0) return index * spacing;
             int next = ~index;
-            double fraction = (time - times[next - 1]) / (times[next] - times[next - 1]);
+            double fraction = (elapsed - times[next - 1]) / (times[next] - times[next - 1]);
             return (next - 1 + fraction) * spacing;
         }
 
         private double TimeAtDistance(double distance)
         {
-            if (distance <= 0) return 0;
+            if (distance <= 0) return startDelay;
             if (distance >= TrackLength) return TotalTime;
             double sample = distance / spacing;
             int previous = Math.Min((int)sample, times.Length - 2);
-            return times[previous] + (sample - previous) * (times[previous + 1] - times[previous]);
+            return startDelay + times[previous] + (sample - previous) * (times[previous + 1] - times[previous]);
         }
     }
 
