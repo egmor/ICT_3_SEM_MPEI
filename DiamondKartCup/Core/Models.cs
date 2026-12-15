@@ -224,7 +224,7 @@ namespace DiamondKartCup.Core
             switch (d)
             {
                 case Difficulty.Rookie: return "Спокойный соперник для первого заезда.";
-                case Difficulty.Amateur: return "Базового гибрида хватит для победы.";
+                case Difficulty.Amateur: return "Улучшите стартовую сборку или смените пилота.";
                 case Difficulty.Pro: return "Быстрый соперник. Подберите мотор и пилота.";
                 default: return "Сильный соперник. Нужна гоночная сборка.";
             }

@@ -10,8 +10,8 @@ namespace DiamondKartCup.Core
                     return alternate ? Kart(110, 7500, 9, 5, PilotPool.All[5])
                         : Kart(100, 7000, 9, 5, PilotPool.All[4]);
                 case Difficulty.Amateur:
-                    return alternate ? Kart(115, 8500, 9, 7, PilotPool.All[3])
-                        : Kart(145, 9500, 10, 10, PilotPool.All[4]);
+                    return alternate ? Kart(170, 11000, 11, 14, PilotPool.All[3])
+                        : Kart(145, 10500, 11, 12, PilotPool.All[2]);
                 case Difficulty.Pro:
                     return alternate ? Kart(200, 11000, 11, 18, PilotPool.All[3])
                         : Kart(180, 11000, 11, 18, PilotPool.All[2]);
