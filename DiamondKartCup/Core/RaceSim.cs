@@ -4,27 +4,17 @@ namespace DiamondKartCup.Core
 {
     public sealed class CompetitorRun
     {
-        private readonly Track track;
-        private readonly double[] elapsed;
-        public double TotalTime => elapsed[elapsed.Length - 1];
+        private readonly double trackLength;
+        public double TotalTime { get; }
 
-        internal CompetitorRun(Track track, double[] elapsed)
+        internal CompetitorRun(double trackLength, double totalTime)
         {
-            this.track = track;
-            this.elapsed = elapsed;
+            this.trackLength = trackLength;
+            TotalTime = totalTime;
         }
 
-        public double DistanceAt(double time)
-        {
-            if (time <= 0) return 0;
-            if (time >= TotalTime) return track.Length;
-            int index = Array.BinarySearch(elapsed, time);
-            if (index >= 0) return index * track.Spacing;
-            int next = ~index;
-            int previous = next - 1;
-            double fraction = (time - elapsed[previous]) / (elapsed[next] - elapsed[previous]);
-            return (previous + fraction) * track.Spacing;
-        }
+        // Отображаем весь круг с постоянной средней скоростью.
+        public double DistanceAt(double time) => trackLength * Math.Clamp(time / TotalTime, 0.0, 1.0);
     }
 
     public static class RaceSimulator
@@ -53,7 +43,6 @@ namespace DiamondKartCup.Core
                     if (lim < vlim[i]) vlim[i] = lim;
                 }
 
-            var cum = new double[n + 1];
             double v = 0.5;
             double t = 0.0;
 
@@ -77,11 +66,10 @@ namespace DiamondKartCup.Core
                 double dt = ds / vavg;
                 pt.Consume(used, vavg, dt, st);
                 t += dt;
-                cum[i + 1] = t;
                 v = v1;
             }
 
-            return new CompetitorRun(track, cum);
+            return new CompetitorRun(track.Length, t);
         }
     }
 }
