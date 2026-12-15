@@ -41,8 +41,8 @@ namespace DiamondKartCup.UI
             Gfx.Text(g, DifficultyInfo.Description(Level), Theme.F(9f), Theme.Muted, new RectangleF(16, 42, Width - 32, 38), StringAlignment.Near, StringAlignment.Near, true);
             Gfx.Text(g, "Ваш бюджет", Theme.F(9f), Theme.Muted, new RectangleF(16, 86, Width - 32, 18));
             Gfx.Text(g, Theme.Money(DifficultyInfo.PlayerBudget(Level)), Theme.F(13f, FontStyle.Bold), Theme.Good, new RectangleF(16, 102, Width - 32, 26));
-            Gfx.Text(g, "Бюджет лидера сетки", Theme.F(9f), Theme.Muted, new RectangleF(16, 132, Width - 32, 18));
-            Gfx.Text(g, Theme.Money(RaceRules.Standard(Level).OpponentBudgets[0]), Theme.F(13f, FontStyle.Bold), Theme.Bad, new RectangleF(16, 148, Width - 32, 26));
+            Gfx.Text(g, "Бюджет соперника", Theme.F(9f), Theme.Muted, new RectangleF(16, 132, Width - 32, 18));
+            Gfx.Text(g, Theme.Money(DifficultyInfo.OpponentBudget(Level)), Theme.F(13f, FontStyle.Bold), Theme.Bad, new RectangleF(16, 148, Width - 32, 26));
         }
     }
 
@@ -51,8 +51,12 @@ namespace DiamondKartCup.UI
         private readonly Bitmap map = LoadMap();
         private RectangleF imageBounds;
         private Track track;
-        private RaceEntry[] grid;
+        private CompetitorRun runA, runB;
+        private Color colorA, colorB;
+        private string nameA = "Вы", nameB = "Соперник";
         private double simTime;
+        private readonly List<PointF> trailA = new List<PointF>();
+        private readonly List<PointF> trailB = new List<PointF>();
         public string Banner { get; set; }
 
         private static Bitmap LoadMap()
@@ -68,11 +72,13 @@ namespace DiamondKartCup.UI
             base.Dispose(disposing);
         }
 
-        public void Setup(Track raceTrack, RaceEntry[] raceGrid)
+        public void Setup(Track t, CompetitorRun a, CompetitorRun b, Color ca, Color cb, string na, string nb)
         {
-            track = raceTrack;
-            grid = raceGrid;
+            track = t; runA = a; runB = b; colorA = ca; colorB = cb; nameA = na; nameB = nb;
+            simTime = 0;
+            trailA.Clear(); trailB.Clear();
             Relayout();
+            Invalidate();
         }
 
         private void Relayout()
@@ -82,6 +88,8 @@ namespace DiamondKartCup.UI
             float width = map.Width * scale;
             float height = map.Height * scale;
             imageBounds = new RectangleF((Width - width) / 2, (Height - height) / 2, width, height);
+            trailA.Clear();
+            trailB.Clear();
         }
 
         protected override void OnResize(EventArgs e)
@@ -92,61 +100,94 @@ namespace DiamondKartCup.UI
 
         public double SimTime
         {
+            get { return simTime; }
             set
             {
                 simTime = value;
+                if (track != null && runA != null)
+                {
+                    Push(trailA, runA);
+                    Push(trailB, runB);
+                }
                 Invalidate();
             }
         }
 
-        private PointF Where(RaceEntry entry)
+        private PointF Where(CompetitorRun run)
         {
-            var point = SochiMap.PositionAt(entry.Run.DistanceAt(simTime) / track.Length);
+            var point = SochiMap.PositionAt(run.DistanceAt(simTime) / track.Length);
             return new PointF(imageBounds.Left + point.X * imageBounds.Width / map.Width,
                 imageBounds.Top + point.Y * imageBounds.Height / map.Height);
+        }
+
+        private void Push(List<PointF> trail, CompetitorRun run)
+        {
+            var p = Where(run);
+            if (trail.Count == 0 || Math.Abs(trail[trail.Count - 1].X - p.X) + Math.Abs(trail[trail.Count - 1].Y - p.Y) > 3f)
+            {
+                trail.Add(p);
+                if (trail.Count > 40) trail.RemoveAt(0);
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Color.White);
-            if (grid == null || imageBounds.IsEmpty) return;
-
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Color.White);
+            if (track == null || imageBounds.IsEmpty) return;
+
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.DrawImage(map, imageBounds);
 
-            // У совпавших на схеме болидов цветные маркеры сдвигаются только при отрисовке.
-            var drawn = new List<PointF>(grid.Length);
-            foreach (var entry in grid)
+            DrawTrail(g, trailA, colorA);
+            DrawTrail(g, trailB, colorB);
+            if (runA != null)
             {
-                PointF position = Where(entry);
-                while (drawn.Exists(p => Math.Abs(p.X - position.X) < 15 && Math.Abs(p.Y - position.Y) < 15))
-                    position.Y += 15;
-                drawn.Add(position);
-                DrawCar(g, position, entry.Color, entry.IsPlayer);
+                var a = Where(runA);
+                var b = Where(runB);
+                if (Math.Abs(a.X - b.X) < 19 && Math.Abs(a.Y - b.Y) < 19)
+                {
+                    using (var ring = new Pen(colorB, 4f))
+                        g.DrawEllipse(ring, b.X - 12, b.Y - 12, 24, 24);
+                    DrawCar(g, a, colorA, nameA + " / " + nameB);
+                }
+                else
+                {
+                    DrawCar(g, b, colorB, nameB);
+                    DrawCar(g, a, colorA, nameA);
+                }
             }
 
             if (!string.IsNullOrEmpty(Banner))
             {
                 var r = new RectangleF(Width / 2f - 150, 18, 300, 56);
-                using var background = new SolidBrush(Color.FromArgb(200, 16, 18, 24));
-                using var font = Theme.F(26f, FontStyle.Bold);
-                Gfx.FillRound(g, background, r, 12);
-                Gfx.Text(g, Banner, font, Theme.Fg, r, StringAlignment.Center);
+                using (var br = new SolidBrush(Color.FromArgb(200, 16, 18, 24))) Gfx.FillRound(g, br, r, 12);
+                Gfx.Text(g, Banner, Theme.F(26f, FontStyle.Bold), Theme.Fg, r, StringAlignment.Center);
             }
         }
 
-        private static void DrawCar(Graphics g, PointF point, Color color, bool player)
+        private static void DrawTrail(Graphics g, List<PointF> trail, Color c)
         {
-            float radius = player ? 9 : 7;
-            var bounds = new RectangleF(point.X - radius, point.Y - radius, radius * 2, radius * 2);
-            using var fill = new SolidBrush(color);
-            using var border = new Pen(Color.FromArgb(32, 36, 40), 3.5f);
-            using var rim = new Pen(Color.White, 1.4f);
-            g.FillEllipse(fill, bounds);
-            g.DrawEllipse(border, bounds);
-            g.DrawEllipse(rim, bounds);
+            for (int i = 1; i < trail.Count; i++)
+            {
+                int alpha = (int)(170.0 * i / trail.Count);
+                using (var pen = new Pen(Color.FromArgb(alpha, c), 4f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawLine(pen, trail[i - 1], trail[i]);
+            }
+        }
+
+        private static void DrawCar(Graphics g, PointF p, Color c, string label)
+        {
+            using (var sh = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillEllipse(sh, p.X - 8, p.Y - 6, 18, 18);
+            using (var br = new SolidBrush(c)) g.FillEllipse(br, p.X - 9, p.Y - 9, 18, 18);
+            using (var border = new Pen(Color.FromArgb(32, 36, 40), 3.5f))
+                g.DrawEllipse(border, p.X - 9, p.Y - 9, 18, 18);
+            using (var pen = new Pen(Color.White, 1.4f)) g.DrawEllipse(pen, p.X - 9, p.Y - 9, 18, 18);
+            var r = new RectangleF(p.X - 67, p.Y - 33, 134, 18);
+            using (var br = new SolidBrush(Color.FromArgb(170, 16, 18, 24))) Gfx.FillRound(g, br, r, 6);
+            Gfx.Text(g, label, Theme.F(8.5f, FontStyle.Bold), Color.White, r, StringAlignment.Center);
         }
     }
 }

@@ -1,76 +1,71 @@
-using System.Collections.Generic;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
+using DiamondKartCup.Core;
 
 namespace DiamondKartCup.UI
 {
     internal sealed class RaceTiming : Panel
     {
-        private sealed record Row(Panel Panel, Label Place, Label Gap);
-        private readonly Dictionary<RaceEntry, Row> rows = new();
-        private readonly RaceEntry[] grid;
-        private readonly RaceEntry[] standings;
-        private bool started;
+        private const int FirstRowY = 64;
+        private const int SecondRowY = 105;
+        private readonly CompetitorRun player;
+        private readonly CompetitorRun opponent;
+        private readonly Panel playerRow;
+        private readonly Panel opponentRow;
+        private readonly Label playerGap;
+        private readonly Label opponentGap;
+        private readonly Label playerPlace;
+        private readonly Label opponentPlace;
 
-        public RaceTiming(RaceEntry[] grid, RaceEntry[] standings)
+        public RaceTiming(GameSession session, CompetitorRun player, CompetitorRun opponent)
         {
-            this.grid = grid;
-            this.standings = standings;
+            this.player = player;
+            this.opponent = opponent;
             BackColor = Theme.Panel;
-            AddCell(this, "ТАБЛИЦА ГОНКИ", 10, 212, 30, 10, FontStyle.Bold).Top = 2;
+
+            var heading = AddCell(this, "ТАБЛИЦА ГОНКИ", 10, 212, 30, 10, FontStyle.Bold);
+            heading.Top = 2;
             AddCell(this, "Команда", 32, 68, 26, 8.5f).Top = 32;
             AddCell(this, "Пилот", 104, 72, 26, 8.5f).Top = 32;
             AddCell(this, "Отрыв, с", 173, 53, 26, 8.5f, align: ContentAlignment.MiddleRight).Top = 32;
             Controls.Add(new Panel { BackColor = Theme.Accent, Bounds = new Rectangle(8, 58, 222, 2) });
 
-            foreach (var entry in grid) rows.Add(entry, AddRow(entry));
-            Arrange(grid);
+            playerRow = AddRow("Diamond", session.PlayerConfig.Pilot, session.PlayerColor, true, out playerPlace, out playerGap);
+            opponentRow = AddRow("Apex", session.OpponentConfig.Pilot, session.OpponentColor, false, out opponentPlace, out opponentGap);
+            UpdateTime(0);
         }
 
         public void UpdateTime(double seconds)
         {
-            if (seconds <= 0) return;
-            if (!started)
-            {
-                Arrange(standings);
-                started = true;
-            }
-            var leader = standings[0].Run;
-            foreach (var entry in grid)
-                rows[entry].Gap.Text = entry.Run == leader ? "Лидер" : "+" + Theme.Num(entry.Run.GapToLeader(seconds, leader), 2);
+            bool playerLeads = seconds <= 0 || player.TotalTime <= opponent.TotalTime;
+            playerRow.Top = playerLeads ? FirstRowY : SecondRowY;
+            opponentRow.Top = playerLeads ? SecondRowY : FirstRowY;
+            playerPlace.Text = playerLeads ? "1" : "2";
+            opponentPlace.Text = playerLeads ? "2" : "1";
+            playerGap.Text = seconds <= 0 ? "—" : playerLeads ? "Лидер" : FormatGap(player.GapToLeader(seconds, opponent));
+            opponentGap.Text = seconds <= 0 ? "—" : playerLeads ? FormatGap(opponent.GapToLeader(seconds, player)) : "Лидер";
         }
 
-        private void Arrange(RaceEntry[] order)
-        {
-            for (int i = 0; i < order.Length; i++)
-            {
-                var row = rows[order[i]];
-                row.Panel.Top = 64 + i * 41;
-                row.Place.Text = (i + 1).ToString();
-            }
-        }
-
-        private Row AddRow(RaceEntry entry)
+        private Panel AddRow(string team, Pilot pilot, Color color, bool isPlayer, out Label place, out Label gap)
         {
             var row = new Panel
             {
-                Bounds = new Rectangle(8, 0, 222, 36),
-                BackColor = entry.IsPlayer ? Theme.CardHi : Theme.Card
+                Bounds = new Rectangle(8, FirstRowY, 222, 36),
+                BackColor = isPlayer ? Theme.CardHi : Theme.Card
             };
-            row.Controls.Add(new Panel
-            {
-                Bounds = new Rectangle(0, 0, 5, 36),
-                BackColor = entry.Color,
-                BorderStyle = BorderStyle.FixedSingle
-            });
-            var place = AddCell(row, "", 11, 15, 36, 9, FontStyle.Bold);
-            AddCell(row, entry.Team, 24, 69, 36, 9, FontStyle.Bold);
-            string name = entry.Kart.Pilot.Name.Trim();
+            var swatch = new Panel { Bounds = new Rectangle(0, 0, 5, 36), BackColor = color, BorderStyle = BorderStyle.FixedSingle };
+            row.Controls.Add(swatch);
+            place = AddCell(row, "", 11, 15, 36, 9, FontStyle.Bold);
+            AddCell(row, team, 24, 69, 36, 9, FontStyle.Bold);
+            string name = pilot.Name.Trim();
             AddCell(row, name.Substring(name.LastIndexOf(' ') + 1), 96, 70, 36, 9);
-            var gap = AddCell(row, "—", 165, 53, 36, 9, FontStyle.Bold, ContentAlignment.MiddleRight);
+            gap = AddCell(row, "", 165, 53, 36, 9, FontStyle.Bold, ContentAlignment.MiddleRight);
             Controls.Add(row);
-            return new Row(row, place, gap);
+            return row;
         }
+
+        private static string FormatGap(double seconds) => "+" + Theme.Num(seconds, 2);
 
         private static Label AddCell(Control parent, string text, int x, int width, int height, float size,
             FontStyle style = FontStyle.Regular, ContentAlignment align = ContentAlignment.MiddleLeft)

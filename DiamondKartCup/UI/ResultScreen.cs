@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using DiamondKartCup.Core;
 
 namespace DiamondKartCup.UI
 {
@@ -8,69 +9,41 @@ namespace DiamondKartCup.UI
     {
         public event EventHandler MenuRequested;
 
-        public ResultScreen(GameSession session, RaceEntry[] standings)
+        public ResultScreen(GameSession session, double playerTime, double opponentTime)
         {
             BackColor = Theme.Bg;
-            int place = Array.FindIndex(standings, entry => entry.IsPlayer) + 1;
-            bool won = place <= session.Rules.TargetPlace;
-            var title = Theme.Lbl(won ? "Цель выполнена" : "Цель не выполнена", 34, Theme.Fg,
+            var title = Theme.Lbl(playerTime <= opponentTime ? "Вы выиграли" : "Вы проиграли", 36, Theme.Fg,
                 FontStyle.Bold, ContentAlignment.MiddleCenter);
-            title.Bounds = new Rectangle(110, 35, 960, 78);
+            title.Bounds = new Rectangle(110, 62, 960, 90);
             Controls.Add(title);
 
-            var position = Theme.Lbl($"Ваше место — {place} из {standings.Length}   ·   Цель — " +
-                (session.Rules.TargetPlace == 1 ? "1-е место" : $"топ-{session.Rules.TargetPlace}"),
+            var gap = Theme.Lbl($"Разница   {Theme.Num(Math.Abs(playerTime - opponentTime), 2)} с",
                 15, Theme.Muted, align: ContentAlignment.MiddleCenter);
-            position.Bounds = new Rectangle(110, 113, 960, 42);
-            Controls.Add(position);
-
-            var results = new ListView
-            {
-                Bounds = new Rectangle(28, 182, 1124, 276), View = View.Details,
-                FullRowSelect = true, MultiSelect = false, HideSelection = false,
-                HeaderStyle = ColumnHeaderStyle.Nonclickable, BackColor = Theme.Card, ForeColor = Theme.Fg, Font = Theme.F(11)
-            };
-            results.Columns.Add("Место", 65);
-            results.Columns.Add("Команда", 100);
-            results.Columns.Add("Пилот", 205);
-            results.Columns.Add("Время", 86);
-            results.Columns.Add("Отрыв", 84);
-            results.Columns.Add("Силовая установка", 560);
-            for (int i = 0; i < standings.Length; i++)
-            {
-                var entry = standings[i];
-                var row = new ListViewItem(new[]
-                {
-                    (i + 1).ToString(), entry.Team, entry.Kart.Pilot.Name, Theme.Num(entry.Run.TotalTime, 2) + " с",
-                    i == 0 ? "—" : "+" + Theme.Num(entry.Run.TotalTime - standings[0].Run.TotalTime, 2) + " с",
-                    entry.Kart.PowertrainName
-                }) { Tag = entry, BackColor = entry.IsPlayer ? Theme.CardHi : Theme.Card };
-                results.Items.Add(row);
-            }
-            Controls.Add(results);
-
-            var details = Theme.Lbl("", 12, Theme.Fg, align: ContentAlignment.TopLeft);
-            details.Bounds = new Rectangle(32, 476, 1116, 91);
-            Controls.Add(details);
-            void UpdateDetails(RaceEntry entry)
-            {
-                var kart = entry.Kart;
-                var drive = kart.CreatePowertrain();
-                details.Text = $"{entry.Team}   ·   {drive.Name}   ·   {kart.PowertrainName}\r\n" +
-                    $"Цена двигателя   {Theme.Money(drive.CostRub)}     Пилот   {kart.Pilot.Name}     Гонорар   {Theme.Money(kart.Pilot.Salary)}\r\n" +
-                    $"Сборка   {Theme.Money(kart.TotalCost)} из {Theme.Money(entry.Budget)}";
-            }
-            results.SelectedIndexChanged += (s, e) =>
-            {
-                if (results.SelectedItems.Count != 0) UpdateDetails((RaceEntry)results.SelectedItems[0].Tag);
-            };
-            results.Items[place - 1].Selected = true;
-            UpdateDetails(standings[place - 1]);
+            gap.Bounds = new Rectangle(110, 151, 960, 44);
+            Controls.Add(gap);
+            AddSummary(55, "Ваш болид", session.PlayerConfig, playerTime);
+            AddSummary(607, "Соперник", session.OpponentConfig, opponentTime);
 
             var menu = Theme.Btn("Вернуться в меню", Theme.Accent, Theme.Fg, 15);
-            menu.Bounds = new Rectangle(410, 590, 360, 66);
+            menu.Bounds = new Rectangle(410, 579, 360, 66);
             menu.Click += (s, e) => MenuRequested?.Invoke(this, EventArgs.Empty);
             Controls.Add(menu);
+        }
+
+        private void AddSummary(int x, string heading, KartConfig kart, double seconds)
+        {
+            var card = new Panel { Bounds = new Rectangle(x, 220, 518, 307), BackColor = Theme.Card };
+            Controls.Add(card);
+            var title = Theme.Lbl($"{heading}   ·   {Theme.Num(seconds, 2)} с", 20, Theme.Fg, FontStyle.Bold);
+            title.Bounds = new Rectangle(22, 16, 470, 55);
+            card.Controls.Add(title);
+            var drive = kart.CreatePowertrain();
+            var summary = Theme.Lbl(
+                $"Тип   {drive.Name}\r\nНазвание   {kart.PowertrainName}\r\nЦена двигателя   {Theme.Money(drive.CostRub)}\r\n\r\n" +
+                $"Пилот   {kart.Pilot.Name}\r\nГонорар   {Theme.Money(kart.Pilot.Salary)}", 14, Theme.Fg,
+                align: ContentAlignment.TopLeft);
+            summary.Bounds = new Rectangle(22, 84, 470, 205);
+            card.Controls.Add(summary);
         }
     }
 }

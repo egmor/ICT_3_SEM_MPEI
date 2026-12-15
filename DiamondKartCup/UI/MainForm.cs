@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Linq;
 using System.Windows.Forms;
 using DiamondKartCup.Core;
 
@@ -13,7 +12,7 @@ namespace DiamondKartCup.UI
         private readonly Track track = Track.Create(2.0);
         private readonly Workshop workshop = new Workshop();
         private Difficulty difficulty = Difficulty.Amateur;
-        private RaceRules customRules;
+        private CustomRaceSettings customSettings;
         private Color playerColor = ColorUtil.Palette[0];
 
         public MainForm()
@@ -44,24 +43,24 @@ namespace DiamondKartCup.UI
 
         private void ShowMenu()
         {
-            var menu = new MenuScreen(difficulty, playerColor, customRules);
+            var menu = new MenuScreen(difficulty, playerColor, customSettings);
             menu.StartRequested += ShowGarage;
             Swap(menu);
         }
 
-        private void ShowGarage(Difficulty level, Color color, RaceRules custom)
+        private void ShowGarage(Difficulty level, Color color, CustomRaceSettings custom)
         {
             difficulty = level;
             playerColor = color;
-            customRules = custom;
-            var rules = custom ?? RaceRules.Standard(level);
+            customSettings = custom;
             session = new GameSession
             {
-                Rules = rules,
+                PlayerBudget = custom?.PlayerBudget ?? DifficultyInfo.PlayerBudget(level),
                 PlayerColor = color,
+                OpponentColor = ColorUtil.Opposite(color),
                 Track = track,
-                Opponents = custom == null ? OpponentAi.Grid(level, Random.Shared.Next(2) == 1) :
-                    rules.OpponentBudgets.Select((budget, slot) => OpponentAi.Custom(budget, track, slot)).ToArray()
+                OpponentConfig = custom == null ? OpponentAi.Build(level, Random.Shared.Next(2) == 1) :
+                    OpponentAi.BuildCustom(custom.OpponentBudget, track)
             };
 
             var garage = new GarageScreen(session, workshop);
@@ -75,9 +74,9 @@ namespace DiamondKartCup.UI
             Swap(garage);
         }
 
-        private void ShowResults(RaceEntry[] standings)
+        private void ShowResults(double playerTime, double opponentTime)
         {
-            var result = new ResultScreen(session, standings);
+            var result = new ResultScreen(session, playerTime, opponentTime);
             result.MenuRequested += (s, e) => ShowMenu();
             Swap(result);
         }
