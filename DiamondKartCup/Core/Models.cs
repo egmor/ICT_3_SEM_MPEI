@@ -242,16 +242,5 @@ namespace DiamondKartCup.Core
                 default: return 455000;
             }
         }
-
-        public static int OpponentBudget(Difficulty d)
-        {
-            switch (d)
-            {
-                case Difficulty.Rookie: return 400000;
-                case Difficulty.Amateur: return 500000;
-                case Difficulty.Pro: return 560000;
-                default: return 620000;
-            }
-        }
     }
 }

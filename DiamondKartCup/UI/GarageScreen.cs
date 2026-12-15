@@ -312,7 +312,7 @@ namespace DiamondKartCup.UI
             RefreshPreparation();
         }
 
-        private bool IsRivalPilot(CatalogEntry<Pilot> entry) => entry.Value == session.OpponentConfig.Pilot;
+        private bool IsRivalPilot(CatalogEntry<Pilot> entry) => session.IsRivalPilot(entry.Value);
 
         private KartConfig BuildConfig(Pilot driver) => new KartConfig
         {

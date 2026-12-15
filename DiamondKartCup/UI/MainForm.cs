@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using DiamondKartCup.Core;
 
@@ -12,6 +13,7 @@ namespace DiamondKartCup.UI
         private readonly Track track = Track.Create(2.0);
         private readonly Workshop workshop = new Workshop();
         private Difficulty difficulty = Difficulty.Amateur;
+        private RaceRules customRules;
         private Color playerColor = ColorUtil.Palette[0];
 
         public MainForm()
@@ -42,22 +44,24 @@ namespace DiamondKartCup.UI
 
         private void ShowMenu()
         {
-            var menu = new MenuScreen(difficulty, playerColor);
+            var menu = new MenuScreen(difficulty, playerColor, customRules);
             menu.StartRequested += ShowGarage;
             Swap(menu);
         }
 
-        private void ShowGarage(Difficulty level, Color color)
+        private void ShowGarage(Difficulty level, Color color, RaceRules custom)
         {
             difficulty = level;
             playerColor = color;
+            customRules = custom;
+            var rules = custom ?? RaceRules.Standard(level);
             session = new GameSession
             {
-                PlayerBudget = DifficultyInfo.PlayerBudget(level),
+                Rules = rules,
                 PlayerColor = color,
-                OpponentColor = ColorUtil.Opposite(color),
                 Track = track,
-                OpponentConfig = OpponentAi.Build(level, Random.Shared.Next(2) == 1)
+                Opponents = custom == null ? OpponentAi.Grid(level, Random.Shared.Next(2) == 1) :
+                    rules.OpponentBudgets.Select((budget, slot) => OpponentAi.Custom(budget, track, slot)).ToArray()
             };
 
             var garage = new GarageScreen(session, workshop);
@@ -71,9 +75,9 @@ namespace DiamondKartCup.UI
             Swap(garage);
         }
 
-        private void ShowResults(double playerTime, double opponentTime)
+        private void ShowResults(RaceEntry[] standings)
         {
-            var result = new ResultScreen(session, playerTime, opponentTime);
+            var result = new ResultScreen(session, standings);
             result.MenuRequested += (s, e) => ShowMenu();
             Swap(result);
         }

@@ -9,15 +9,16 @@ namespace DiamondKartCup.UI
     {
         private readonly DifficultyCard[] cards;
         private readonly Panel playerSwatch;
-        private readonly Panel rivalSwatch;
         private readonly Label colorCode;
         private readonly int[] customColors = new int[16];
         private Difficulty level;
         private Color selectedColor;
+        private RaceRules customRules;
+        private readonly Label rulesSummary;
 
-        public event Action<Difficulty, Color> StartRequested;
+        public event Action<Difficulty, Color, RaceRules> StartRequested;
 
-        public MenuScreen(Difficulty level, Color color)
+        public MenuScreen(Difficulty level, Color color, RaceRules previousCustom)
         {
             BackColor = Theme.Bg;
             DoubleBuffered = true;
@@ -68,18 +69,27 @@ namespace DiamondKartCup.UI
             AddLabel("ВАШ БОЛИД", 714, 408, 160, 26, 11, Theme.Fg);
             playerSwatch = AddSwatch(714);
             colorCode = AddLabel("", 762, 446, 100, 38, 11, Theme.Fg);
-            AddLabel("СОПЕРНИК", 932, 408, 160, 26, 11, Theme.Fg);
-            rivalSwatch = AddSwatch(932);
+            var custom = Theme.Btn("Настраиваемая сложность…", Theme.Card, Theme.Fg, 11);
+            custom.Bounds = new Rectangle(885, 440, 265, 48);
+            custom.Click += (s, e) =>
+            {
+                using var dialog = new CustomRaceForm(customRules ?? previousCustom);
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+                customRules = dialog.Rules;
+                RefreshRules();
+            };
+            Controls.Add(custom);
 
-            AddLabel("В гараже можно установить ДВС или электродвигатель,\r\nсобрать гибрид и посмотреть прогноз круга.",
-                32, 547, 700, 70, 12, Theme.Muted);
+            rulesSummary = AddLabel("", 32, 547, 775, 70, 12, Theme.Muted);
 
             var start = Theme.Btn("В ГАРАЖ  →", Theme.Accent, Theme.Fg, 15);
             start.Bounds = new Rectangle(840, 540, 310, 70);
-            start.Click += (s, e) => StartRequested?.Invoke(this.level, selectedColor);
+            start.Click += (s, e) => StartRequested?.Invoke(this.level, selectedColor, customRules);
             Controls.Add(start);
 
-            SelectLevel(level);
+            this.level = level;
+            customRules = previousCustom;
+            RefreshRules();
             SelectColor(color);
         }
 
@@ -101,14 +111,23 @@ namespace DiamondKartCup.UI
         private void SelectLevel(Difficulty selected)
         {
             level = selected;
-            foreach (var card in cards) card.Selected = card.Level == selected;
+            customRules = null;
+            RefreshRules();
+        }
+
+        private void RefreshRules()
+        {
+            foreach (var card in cards) card.Selected = customRules == null && card.Level == level;
+            var rules = customRules ?? RaceRules.Standard(level);
+            string name = customRules == null ? DifficultyInfo.Title(level) : "Настраиваемая сложность";
+            string target = rules.TargetPlace == 1 ? "1-е место" : $"топ-{rules.TargetPlace}";
+            rulesSummary.Text = $"{name}   ·   Болидов {rules.OpponentBudgets.Count + 1}   ·   Цель — {target}";
         }
 
         private void SelectColor(Color color)
         {
             selectedColor = color;
             playerSwatch.BackColor = color;
-            rivalSwatch.BackColor = ColorUtil.Opposite(color);
             colorCode.Text = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
         }
     }
