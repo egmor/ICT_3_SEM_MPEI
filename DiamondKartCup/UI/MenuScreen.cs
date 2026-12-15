@@ -91,6 +91,16 @@ namespace DiamondKartCup.UI
             start.Click += (s, e) => StartRequested?.Invoke(this.level, selectedColor, customSettings);
             Controls.Add(start);
 
+            var grading = Theme.Btn("Как считаются оценки?", Theme.Card, Theme.Fg, 10);
+            grading.Bounds = new Rectangle(925, 622, 225, 35);
+            grading.Click += (s, e) => MessageBox.Show(FindForm(),
+                $"A — {RaceRating.Describe('A')}.\r\n\r\n" +
+                $"B — {RaceRating.Describe('B')}.\r\n\r\n" +
+                $"C — {RaceRating.Describe('C')}.\r\n\r\n" +
+                $"F — {RaceRating.Describe('F')}.",
+                "Оценка за гонку", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Controls.Add(grading);
+
             this.level = level;
             customSettings = lastCustomSettings = previousCustom;
             RefreshMode();

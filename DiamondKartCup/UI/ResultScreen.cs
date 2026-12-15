@@ -26,14 +26,7 @@ namespace DiamondKartCup.UI
                 15, Theme.Muted, align: ContentAlignment.MiddleCenter);
             gap.Bounds = new Rectangle(110, 115, 960, 40);
             Controls.Add(gap);
-            string reason = grade switch
-            {
-                'A' => $"победа со сборкой как минимум на {RaceRating.TopGradeSavingPercent}% дешевле",
-                'B' => "победа со сборкой дешевле или равной по цене",
-                'C' => "победа с более дорогой сборкой",
-                _ => "поражение"
-            };
-            var rating = Theme.Lbl($"Оценка {grade}   ·   {reason}", 17, won ? Theme.Gold : Theme.Bad,
+            var rating = Theme.Lbl($"Оценка {grade}   ·   {RaceRating.Describe(grade)}", 17, won ? Theme.Gold : Theme.Bad,
                 FontStyle.Bold, ContentAlignment.MiddleCenter);
             rating.Bounds = new Rectangle(110, 160, 960, 43);
             Controls.Add(rating);
