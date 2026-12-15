@@ -32,16 +32,16 @@ namespace DiamondKartCup.Core
     public sealed class Pilot
     {
         public string Name { get; }
-        public int Skill { get; }                 // процент от предельной скорости в поворотах
+        public int Skill { get; }                 // мастерство по шкале 50–99
         public double WeightKg { get; }
-        public int Salary { get; }
+        public int Salary => SalaryFor(Skill, WeightKg);
+        public double CornerSpeedFactor => 1.0 - (100 - Skill) * 0.004;
 
-        public Pilot(string name, int skill, double weightKg, int salary)
+        public Pilot(string name, int skill, double weightKg)
         {
             Name = name;
             Skill = skill;
             WeightKg = weightKg;
-            Salary = salary;
         }
 
         public const int MinSkillPercent = 50;
@@ -52,9 +52,11 @@ namespace DiamondKartCup.Core
 
         public static int SalaryFor(int skill, double weightKg)
         {
-            double baseSalary = 5000 + (Math.Min(skill, 90) - MinSkillPercent) * 175;
-            double experience = Math.Max(0, skill - 90) * 15000;
-            return (int)Math.Round((baseSalary + experience + (MaxWeightKg - weightKg) * 1800) / 1000) * 1000;
+            double baseSalary = 5000 + (skill - MinSkillPercent) * 900;
+            double experience = Math.Max(0, skill - 80) * 3200 + Math.Max(0, skill - 87) * 9000;
+            int elitePremium = skill >= 90 ? 30000 : 0;
+            double weightPremium = (MaxWeightKg - weightKg) * 650;
+            return (int)Math.Round((baseSalary + experience + elitePremium + weightPremium) / 1000) * 1000;
         }
     }
 
@@ -62,13 +64,13 @@ namespace DiamondKartCup.Core
     {
         public static readonly IReadOnlyList<Pilot> All = new List<Pilot>
         {
-            new Pilot("Артём Громов",   99, 72, 190000),
-            new Pilot("Елена Вихрева",  97, 56, 150000),
-            new Pilot("Максим Дорин",   96, 68, 105000),
-            new Pilot("Кирилл Стрелец", 94, 74,  70000),
-            new Pilot("Ольга Шторм",    80, 60,  52000),
-            new Pilot("Денис Новик",    75, 80,  30000),
-            new Pilot("Илья Соколов", Pilot.MinSkillPercent, Pilot.MaxWeightKg, Pilot.MinimumSalary),
+            new Pilot("Артём Громов",   98, 72),
+            new Pilot("Елена Вихрева",  92, 56),
+            new Pilot("Максим Дорин",   88, 68),
+            new Pilot("Кирилл Стрелец", 85, 74),
+            new Pilot("Ольга Шторм",    80, 60),
+            new Pilot("Денис Новик",    75, 80),
+            new Pilot("Илья Соколов", Pilot.MinSkillPercent, Pilot.MaxWeightKg),
         };
     }
 
@@ -234,10 +236,10 @@ namespace DiamondKartCup.Core
         {
             switch (d)
             {
-                case Difficulty.Rookie: return 700000;
-                case Difficulty.Amateur: return 600000;
-                case Difficulty.Pro: return 540000;
-                default: return 500000;
+                case Difficulty.Rookie: return 560000;
+                case Difficulty.Amateur: return 505000;
+                case Difficulty.Pro: return 475000;
+                default: return 455000;
             }
         }
 

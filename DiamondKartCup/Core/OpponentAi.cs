@@ -16,8 +16,8 @@ namespace DiamondKartCup.Core
                     return alternate ? Kart(200, 11000, 11, 18, PilotPool.All[3])
                         : Kart(180, 11000, 11, 18, PilotPool.All[2]);
                 default:
-                    return alternate ? Kart(230, 12000, 11, 14, PilotPool.All[2])
-                        : Kart(220, 12000, 11, 13, PilotPool.All[1]);
+                    return alternate ? Kart(230, 12000, 11, 17, PilotPool.All[2])
+                        : Kart(220, 12000, 11, 9, PilotPool.All[1]);
             }
         }
 

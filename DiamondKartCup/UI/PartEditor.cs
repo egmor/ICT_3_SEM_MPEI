@@ -160,7 +160,7 @@ namespace DiamondKartCup.UI
                 string title = ReadName(name);
                 int driving = (int)Read(skill, Pilot.MinSkillPercent, Pilot.MaxSkillPercent);
                 double mass = Read(weight, Pilot.MinWeightKg, Pilot.MaxWeightKg);
-                return new CatalogEntry<Pilot>(title, new Pilot(title, driving, mass, Pilot.SalaryFor(driving, mass)), true);
+                return new CatalogEntry<Pilot>(title, new Pilot(title, driving, mass), true);
             });
         }
 

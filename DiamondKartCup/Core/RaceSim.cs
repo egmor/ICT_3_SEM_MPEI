@@ -34,7 +34,7 @@ namespace DiamondKartCup.Core
 
             var vlim = new double[n];
             for (int i = 0; i < n; i++)
-                vlim[i] = Math.Min(SimConst.TopSpeed, track.CornerSpeed[i] * (cfg.Pilot.Skill / 100.0));
+                vlim[i] = Math.Min(SimConst.TopSpeed, track.CornerSpeed[i] * cfg.Pilot.CornerSpeedFactor);
             for (int pass = 0; pass < 2; pass++)
                 for (int i = n - 1; i >= 0; i--)
                 {
