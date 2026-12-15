@@ -254,6 +254,9 @@ namespace DiamondKartCup.UI
         private void ShowPreparation()
         {
             if (!CanPrepare) return;
+            if (IsRivalPilot(pilot))
+                pilot = workshop.Pilots.Find(entry => !IsRivalPilot(entry) && entry.Value.Salary <= pilot.Value.Salary
+                    && entry.Value.Salary <= RemainingBudget);
             if (pilot.Value.Salary > RemainingBudget)
                 pilot = workshop.Pilots.Find(entry => entry.Value.Salary == Pilot.MinimumSalary);
             OpenPage("ПОДГОТОВКА К ГОНКЕ");
@@ -266,6 +269,9 @@ namespace DiamondKartCup.UI
             weightHint.BackColor = Theme.Card;
             weightHint.Padding = new Padding(12, 0, 0, 0);
             var hire = AddButton(page, "Нанять пилота", 462, 318, 300, 48, Theme.Card);
+            var rivalPilot = AddLabel(page, "Пилот нанят соперником", 462, 318, 300, 48, 12,
+                Theme.Bg, FontStyle.Bold, ContentAlignment.MiddleCenter);
+            rivalPilot.BackColor = Theme.Gold;
             var race = AddButton(page, "НАЧАТЬ ГОНКУ", 462, 456, 630, 55, Theme.Accent, () =>
             {
                 session.PlayerConfig = BuildConfig(pilot.Value);
@@ -286,13 +292,18 @@ namespace DiamondKartCup.UI
                 cost.ForeColor = affordable ? Theme.Muted : Theme.Bad;
                 cost.Text = $"Сборка с выбранным пилотом   {Theme.Money(cfg.TotalCost)}" +
                     (affordable ? "" : "   ·   Превышен бюджет");
-                hire.Enabled = affordable && pilot != candidate;
-                race.Enabled = affordable && pilot == candidate;
+                bool reserved = IsRivalPilot(candidate);
+                rivalPilot.Visible = reserved;
+                hire.Visible = !reserved;
+                hire.Enabled = !reserved && affordable && pilot != candidate;
+                race.Enabled = !reserved && affordable && pilot == candidate;
             }
 
             hire.Click += (s, e) =>
             {
-                pilot = (CatalogEntry<Pilot>)list.SelectedItem;
+                var candidate = (CatalogEntry<Pilot>)list.SelectedItem;
+                if (IsRivalPilot(candidate) || candidate.Value.Salary > RemainingBudget) return;
+                pilot = candidate;
                 RefreshPreparation();
             };
             list.SelectedIndexChanged += (s, e) => RefreshPreparation();
@@ -300,6 +311,8 @@ namespace DiamondKartCup.UI
                 () => AddCreated(workshop.Pilots, list, () => PartEditor.CreatePilot(FindForm())));
             RefreshPreparation();
         }
+
+        private bool IsRivalPilot(CatalogEntry<Pilot> entry) => entry.Value == session.OpponentConfig.Pilot;
 
         private KartConfig BuildConfig(Pilot driver) => new KartConfig
         {
