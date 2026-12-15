@@ -1,5 +1,5 @@
+using System.Collections.Generic;
 using System.Drawing;
-using System.Globalization;
 using System.Windows.Forms;
 using DiamondKartCup.Core;
 
@@ -7,35 +7,56 @@ namespace DiamondKartCup.UI
 {
     internal static class ParameterHelp
     {
-        private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
+        public sealed record Section(string Heading, SetupEstimate? Estimate = null, string Error = null);
 
-        public static string Current(SetupEstimate estimate, string priceLabel) =>
-            $"{priceLabel}   {Theme.Money(estimate.PartCost)}\r\n" +
-            $"Мощность болида   {Number(estimate.PowerKw)} кВт   ·   Круг   {Number(estimate.LapSeconds)} с";
-
-        public static string Change(SetupEstimate current, SetupEstimate candidate, string priceLabel) =>
-            $"{priceLabel}   {Theme.Money(candidate.PartCost)} ({Signed(candidate.PartCost - current.PartCost, "#,0")} ₽)\r\n" +
-            $"Мощность   {Number(candidate.PowerKw)} кВт ({Signed(candidate.PowerKw - current.PowerKw, "0.00")} кВт)\r\n" +
-            $"Время круга   {Number(candidate.LapSeconds)} с ({Signed(candidate.LapSeconds - current.LapSeconds, "0.00")} с)";
-
-        public static void Show(IWin32Window owner, string title, string text)
+        public static void Show(IWin32Window owner, string title, string context, SetupEstimate baseline,
+            IReadOnlyList<Section> sections)
         {
             using var dialog = new Form
             {
-                Text = title, BackColor = Theme.Bg, ClientSize = new Size(590, 480),
+                Text = title, BackColor = Theme.Bg, ClientSize = new Size(560, 416),
                 StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog,
                 MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false
             };
-            var content = new TextBox
+
+            AddLabel(dialog, context, 20, 12, 520, 52, Theme.Muted);
+
+            for (int i = 0; i < sections.Count; i++)
             {
-                Text = text, ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical,
-                BorderStyle = BorderStyle.None, BackColor = Theme.Card, ForeColor = Theme.Fg,
-                Font = Theme.F(11), Bounds = new Rectangle(24, 22, 542, 382)
-            };
+                var section = sections[i];
+                var panel = new Panel
+                {
+                    Bounds = new Rectangle(20, 70 + 116 * i, 520, 108),
+                    BackColor = Theme.Card
+                };
+                dialog.Controls.Add(panel);
+                AddLabel(panel, section.Heading, 12, 4, 496, 27, Theme.Gold, FontStyle.Bold);
+                if (section.Estimate is SetupEstimate candidate)
+                {
+                    AddMetric("Цена", baseline.PartCost, candidate.PartCost, 32);
+                    AddMetric("Мощность", baseline.PowerKw, candidate.PowerKw, 55);
+                    AddMetric("Время круга", baseline.LapSeconds, candidate.LapSeconds, 78);
+                }
+                else
+                {
+                    AddLabel(panel, section.Error, 12, 32, 496, 68, Theme.Bad);
+                }
+
+                void AddMetric(string name, double current, double next, int y)
+                {
+                    AddLabel(panel, name, 12, y, 148, 22, Theme.Muted);
+                    AddLabel(panel, ParameterImpact.Describe(current, next), 160, y, 348, 22, Theme.Fg);
+                }
+            }
+
+            AddLabel(dialog, $"Значительное — от {ParameterImpact.SignificantPercent}%\r\n" +
+                $"Среднее — от {ParameterImpact.ModeratePercent}% до {ParameterImpact.SignificantPercent}% (не включительно)\r\n" +
+                $"Незначительное — меньше {ParameterImpact.ModeratePercent}%",
+                20, 310, 345, 83, Theme.Muted);
+
             var close = Theme.Btn("Закрыть", Theme.Card, Theme.Fg);
-            close.Bounds = new Rectangle(410, 424, 156, 38);
+            close.Bounds = new Rectangle(398, 354, 142, 39);
             close.DialogResult = DialogResult.OK;
-            dialog.Controls.Add(content);
             dialog.Controls.Add(close);
             dialog.AcceptButton = close;
             dialog.CancelButton = close;
@@ -43,9 +64,12 @@ namespace DiamondKartCup.UI
             dialog.ShowDialog(owner);
         }
 
-        private static string Number(double value) => value.ToString("0.00", Russian);
-
-        private static string Signed(double value, string format) =>
-            value.ToString("+" + format + ";−" + format + ";" + format, Russian);
+        private static void AddLabel(Control parent, string text, int x, int y, int width, int height,
+            Color color, FontStyle style = FontStyle.Regular)
+        {
+            var label = Theme.Lbl(text, 10, color, style);
+            label.Bounds = new Rectangle(x, y, width, height);
+            parent.Controls.Add(label);
+        }
     }
 }

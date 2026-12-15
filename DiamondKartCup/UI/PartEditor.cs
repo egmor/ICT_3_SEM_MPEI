@@ -2,7 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
-using System.Text;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using DiamondKartCup.Core;
@@ -130,35 +130,26 @@ namespace DiamondKartCup.UI
             }
 
             SetupEstimate Calculate(FieldChange change) => estimate(ReadSetup(change));
-            const string price = "Цена ДВС";
             editor.AddHelp(stroke, "Число тактов",
-                "Двухтактный ДВС легче, дешевле и развивает больше пиковой мощности при равных параметрах. Четырёхтактный лучше тянет на низкой скорости, экономнее расходует топливо и допускает турбонаддув. Допустимый объём зависит от числа тактов.",
-                setup, price, Calculate, () => new[] { stroke.Text == "2"
-                    ? new HelpOption("4 такта", new FieldChange(stroke, "4"))
-                    : new HelpOption("2 такта", new FieldChange(stroke, "2")) });
+                setup, Calculate, () => new[] { stroke.Text == "2"
+                    ? new HelpOption("При переходе на 4 такта", new FieldChange(stroke, "4"))
+                    : new HelpOption("При переходе на 2 такта", new FieldChange(stroke, "2")) });
             editor.AddNumericHelp(displacement, "Рабочий объём", 25, "см³",
-                "Больше объём — больше пиковая мощность, масса и цена. У двухтактного ДВС при увеличении объёма снижается предел оборотов. Меньший объём экономит деньги и вес.",
-                setup, price, Calculate);
+                setup, Calculate);
             editor.AddNumericHelp(rpm, "Обороты двигателя", 500, "об/мин",
-                "Повышение оборотов увеличивает пиковую мощность. Цена растёт быстрее по мере приближения к верхней границе. Меньшие обороты снижают цену и мощность.",
-                setup, price, Calculate);
+                setup, Calculate);
             editor.AddNumericHelp(compression, "Степень сжатия", 0.5, "",
-                "Более высокая степень сжатия увеличивает мощность и цену и уменьшает расход топлива на единицу работы. Предел с турбонаддувом ниже.",
-                setup, price, Calculate);
+                setup, Calculate);
             editor.AddNumericHelp(tank, "Объём бака", 0.5, "л",
-                "Больший бак даёт запас топлива, увеличивает цену и массу, а пиковая мощность остаётся той же. Если топлива и так хватает, лишняя масса может замедлить болид.",
-                setup, price, Calculate);
+                setup, Calculate);
             editor.AddHelp(turbo, "Турбонаддув",
-                "Турбонаддув повышает мощность, цену, массу и расход топлива. Он доступен четырёхтактному ДВС, сжатие ограничено 10,5.",
-                setup, price, Calculate, () => new[] { turbo.Checked
-                    ? new HelpOption("Выключить турбонаддув", new FieldChange(turbo, "0"))
-                    : new HelpOption("Включить турбонаддув", new FieldChange(turbo, "1")) });
+                setup, Calculate, () => new[] { turbo.Checked
+                    ? new HelpOption("При выключении", new FieldChange(turbo, "0"))
+                    : new HelpOption("При включении", new FieldChange(turbo, "1")) });
             editor.AddNumericHelp(pressure, "Давление наддува", 0.1, "бар",
-                "Большее давление увеличивает пиковую мощность, цену турбины и расход топлива. При меньшем давлении прирост мощности и доплата меньше.",
-                setup, price, Calculate, () => turbo.Checked);
+                setup, Calculate, () => turbo.Checked);
             editor.AddNumericHelp(turbineRpm, "Обороты турбины", 10000, "об/мин",
-                "При большем числе оборотов турбина сильнее повышает мощность и стоит дороже. Это отдельный параметр двигателя с наддувом.",
-                setup, price, Calculate, () => turbo.Checked);
+                setup, Calculate, () => turbo.Checked);
 
             return editor.Edit(owner, () => new CatalogEntry<CombustionSpec>(ReadName(name), ReadSetup(default), true),
                 selected != null);
@@ -214,16 +205,12 @@ namespace DiamondKartCup.UI
             }
 
             SetupEstimate Calculate(FieldChange change) => estimate(ReadSetup(change));
-            const string price = "Цена электродвигателя";
             editor.AddNumericHelp(power, "Мощность электродвигателя", 1, "кВт",
-                "Больше киловатт — выше тяга, масса и цена двигателя. Батарея должна поддерживать выбранную мощность. При меньшей мощности болид разгоняется слабее, зато установка дешевле.",
-                setup, price, Calculate);
+                setup, Calculate);
             editor.AddNumericHelp(battery, "Ёмкость батареи", 0.1, "кВт·ч",
-                "Большая ёмкость повышает запас энергии и допустимую мощность батареи, но увеличивает цену и массу. Мощность двигателя изменится только при изменении его настройки. Если энергии хватает на круг, более лёгкая батарея может быть быстрее.",
-                setup, price, Calculate);
+                setup, Calculate);
             editor.AddHelp(chemistry, "Тип батареи",
-                "Свинцово-кислотная батарея дешевле, но тяжелее и отдаёт меньше мощности на единицу ёмкости. LiFePO₄ занимает среднее место по цене и массе и даёт наибольшую доступную долю заряда. NMC легче и допускает больший ток, но стоит дороже.",
-                setup, price, Calculate, () =>
+                setup, Calculate, () =>
                 {
                     var options = new HelpOption[chemistry.Items.Count - 1];
                     int next = 0;
@@ -258,38 +245,33 @@ namespace DiamondKartCup.UI
                 (int)Read(brake, Pilot.MinSkillPercent, Pilot.MaxSkillPercent, change));
 
             SetupEstimate Calculate(FieldChange change) => estimate(ReadSetup(name.Text, change));
-            const string price = "Гонорар пилота";
             editor.AddNumericHelp(skill, "Повороты", 1, "",
-                "Более опытный пилот держит большую скорость в поворотах. Гонорар растёт, от 90 баллов действует дополнительная надбавка. Мощность двигателя не меняется.",
-                setup, price, Calculate);
+                setup, Calculate);
             editor.AddNumericHelp(launch, "Старт", 5, "",
-                "Чем выше навык старта, тем сильнее разгон на первых метрах и выше гонорар. Эффект постепенно исчезает за первые 55 метров. Мощность двигателя не меняется.",
-                setup, price, Calculate);
+                setup, Calculate);
             editor.AddNumericHelp(brake, "Торможение", 5, "",
-                "Высокий навык позволяет затормозить ближе к повороту и дольше ехать в полную силу перед ним. За это пилот просит больше. Мощность двигателя не меняется.",
-                setup, price, Calculate);
+                setup, Calculate);
             editor.AddNumericHelp(weight, "Вес пилота", 5, "кг",
-                "Лёгкий пилот уменьшает массу болида, поэтому тот быстрее разгоняется при той же мощности. Более лёгкие пилоты стоят дороже при равных навыках.",
-                setup, price, Calculate);
+                setup, Calculate);
 
             return editor.Edit(owner, () => new CatalogEntry<Pilot>(name.Text.Trim(), ReadSetup(ReadName(name), default), true), selected != null);
         }
 
         private void AddNumericHelp(TextBox field, string caption, double step, string unit,
-            string explanation, string setup, string price, Func<FieldChange, SetupEstimate> calculate,
+            string setup, Func<FieldChange, SetupEstimate> calculate,
             Func<bool> active = null)
         {
-            AddHelp(field, caption, explanation, setup, price, calculate, () =>
+            AddHelp(field, caption, setup, calculate, () =>
             {
                 double current = Read(field, double.MinValue, double.MaxValue);
                 string suffix = unit.Length == 0 ? "" : " " + unit;
                 HelpOption Option(string direction, double value) => new HelpOption(
-                    $"{direction} до {value:g}{suffix}", new FieldChange(field, InputNumber(value)));
-                return new[] { Option("Уменьшить", current - step), Option("Увеличить", current + step) };
+                    $"{direction} (до {value:g}{suffix})", new FieldChange(field, InputNumber(value)));
+                return new[] { Option("При уменьшении", current - step), Option("При увеличении", current + step) };
             }, active);
         }
 
-        private void AddHelp(Control field, string caption, string explanation, string setup, string price,
+        private void AddHelp(Control field, string caption, string setup,
             Func<FieldChange, SetupEstimate> calculate, Func<HelpOption[]> options, Func<bool> active = null)
         {
             int y = field is CheckBox ? field.Top + 3 : field.Top + 1;
@@ -303,38 +285,34 @@ namespace DiamondKartCup.UI
             help.AccessibleName = $"Справка. {caption}";
             help.Click += (s, e) =>
             {
-                var text = new StringBuilder(explanation);
                 if (active != null && !active())
                 {
-                    text.Append("\r\n\r\nДля расчёта этого параметра нужен ДВС с включённым турбонаддувом.");
+                    ParameterHelp.Show(this, caption, "Для расчёта включите турбонаддув.", default,
+                        System.Array.Empty<ParameterHelp.Section>());
+                    return;
                 }
-                else
+
+                try
                 {
-                    try
+                    var baseline = calculate(default);
+                    var sections = new List<ParameterHelp.Section>();
+                    foreach (var option in options())
                     {
-                        var baseline = calculate(default);
-                        text.Append($"\r\n\r\nРасчёт для {setup}. Остальные параметры фиксированы.\r\n\r\n");
-                        text.Append(ParameterHelp.Current(baseline, price));
-                        foreach (var option in options())
+                        try
                         {
-                            text.Append($"\r\n\r\n{option.Caption}\r\n");
-                            try
-                            {
-                                text.Append(ParameterHelp.Change(baseline, calculate(option.Change), price));
-                            }
-                            catch (FormatException error)
-                            {
-                                text.Append(error.Message);
-                            }
+                            sections.Add(new ParameterHelp.Section(option.Caption, calculate(option.Change)));
                         }
-                        text.Append("\r\n\r\nОтрицательная разница времени означает более быстрый круг.");
+                        catch (FormatException error)
+                        {
+                            sections.Add(new ParameterHelp.Section(option.Caption, Error: error.Message));
+                        }
                     }
-                    catch (FormatException error)
-                    {
-                        text.Append($"\r\n\r\nИсправьте параметры для расчёта. {error.Message}");
-                    }
+                    ParameterHelp.Show(this, caption, $"Расчёт для {setup}.", baseline, sections);
                 }
-                ParameterHelp.Show(this, caption, text.ToString());
+                catch (FormatException error)
+                {
+                    ParameterHelp.Show(this, caption, error.Message, default, System.Array.Empty<ParameterHelp.Section>());
+                }
             };
             Controls.Add(help);
         }
