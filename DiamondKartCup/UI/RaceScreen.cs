@@ -12,6 +12,7 @@ namespace DiamondKartCup.UI
         private readonly TrackView view = new TrackView();
         private readonly Timer timer = new Timer();
         private readonly Stopwatch watch = new Stopwatch();
+        private readonly RacePlayback playback = new RacePlayback();
         private readonly Label clock;
         private readonly RaceTiming timing;
         private readonly CompetitorRun player;
@@ -47,6 +48,7 @@ namespace DiamondKartCup.UI
 
             timing = new RaceTiming(session, player, opponent) { Bounds = new Rectangle(926, 349, 238, 150) };
             Controls.Add(timing);
+            AddPlaybackControls();
             timer.Interval = 16;
             timer.Tick += OnTick;
         }
@@ -69,10 +71,46 @@ namespace DiamondKartCup.UI
             Controls.Add(label);
         }
 
+        private void AddPlaybackControls()
+        {
+            var caption = Theme.Lbl("СКОРОСТЬ ПРОСМОТРА", 10, Theme.Muted, FontStyle.Bold);
+            caption.Bounds = new Rectangle(930, 531, 230, 26);
+            Controls.Add(caption);
+
+            int[] speeds = { 1, 2, 10 };
+            var buttons = new Button[speeds.Length];
+            for (int i = 0; i < speeds.Length; i++)
+            {
+                int speed = speeds[i];
+                var button = Theme.Btn($"×{speed}", Theme.Card, Theme.Fg);
+                button.Bounds = new Rectangle(930 + 78 * i, 567, 74, 42);
+                button.AccessibleName = $"Скорость просмотра ×{speed}";
+                button.Click += (s, e) =>
+                {
+                    playback.SetSpeed(speed, watch.Elapsed.TotalSeconds - CountdownSeconds);
+                    RefreshButtons();
+                };
+                buttons[i] = button;
+                Controls.Add(button);
+            }
+            RefreshButtons();
+
+            void RefreshButtons()
+            {
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    bool selected = speeds[i] == playback.Speed;
+                    buttons[i].BackColor = selected ? Theme.Accent : Theme.Card;
+                    buttons[i].FlatAppearance.MouseOverBackColor = selected ? Theme.Accent : Theme.CardHi;
+                    buttons[i].AccessibleDescription = selected ? "Выбрано" : "";
+                }
+            }
+        }
+
         private void OnTick(object sender, EventArgs e)
         {
             double elapsed = watch.Elapsed.TotalSeconds - CountdownSeconds;
-            double time = Math.Clamp(elapsed, 0, endTime);
+            double time = Math.Min(playback.TimeAt(elapsed), endTime);
             view.Banner = elapsed < 0 ? Math.Ceiling(-elapsed).ToString() : elapsed < 0.65 ? "СТАРТ" : "";
             view.SimTime = time;
             clock.Text = Theme.Num(time, 2) + " с";
