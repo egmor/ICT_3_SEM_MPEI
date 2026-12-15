@@ -12,20 +12,44 @@ namespace DiamondKartCup.UI
         public ResultScreen(GameSession session, double playerTime, double opponentTime)
         {
             BackColor = Theme.Bg;
-            var title = Theme.Lbl(playerTime <= opponentTime ? "Вы выиграли" : "Вы проиграли", 36, Theme.Fg,
+            bool won = playerTime <= opponentTime;
+            int playerCost = session.PlayerConfig.TotalCost;
+            int opponentCost = session.OpponentConfig.TotalCost;
+            char grade = RaceRating.For(won, playerCost, opponentCost);
+
+            var title = Theme.Lbl(won ? "Вы выиграли" : "Вы проиграли", 36, Theme.Fg,
                 FontStyle.Bold, ContentAlignment.MiddleCenter);
-            title.Bounds = new Rectangle(110, 62, 960, 90);
+            title.Bounds = new Rectangle(110, 30, 960, 85);
             Controls.Add(title);
 
             var gap = Theme.Lbl($"Разница   {Theme.Num(Math.Abs(playerTime - opponentTime), 2)} с",
                 15, Theme.Muted, align: ContentAlignment.MiddleCenter);
-            gap.Bounds = new Rectangle(110, 151, 960, 44);
+            gap.Bounds = new Rectangle(110, 115, 960, 40);
             Controls.Add(gap);
+            string reason = grade switch
+            {
+                'A' => $"победа со сборкой как минимум на {RaceRating.TopGradeSavingPercent}% дешевле",
+                'B' => "победа со сборкой дешевле или равной по цене",
+                'C' => "победа с более дорогой сборкой",
+                _ => "поражение"
+            };
+            var rating = Theme.Lbl($"Оценка {grade}   ·   {reason}", 17, won ? Theme.Gold : Theme.Bad,
+                FontStyle.Bold, ContentAlignment.MiddleCenter);
+            rating.Bounds = new Rectangle(110, 160, 960, 43);
+            Controls.Add(rating);
+
             AddSummary(55, "Ваш болид", session.PlayerConfig, playerTime);
             AddSummary(607, "Соперник", session.OpponentConfig, opponentTime);
 
+            int difference = playerCost - opponentCost;
+            string comparison = difference == 0 ? "Обе сборки стоят одинаково" :
+                $"Ваша сборка {(difference < 0 ? "дешевле" : "дороже")} на {Theme.Money(Math.Abs(difference))}";
+            var costs = Theme.Lbl(comparison, 15, Theme.Fg, FontStyle.Bold, ContentAlignment.MiddleCenter);
+            costs.Bounds = new Rectangle(110, 547, 960, 42);
+            Controls.Add(costs);
+
             var menu = Theme.Btn("Вернуться в меню", Theme.Accent, Theme.Fg, 15);
-            menu.Bounds = new Rectangle(410, 579, 360, 66);
+            menu.Bounds = new Rectangle(410, 618, 360, 62);
             menu.Click += (s, e) => MenuRequested?.Invoke(this, EventArgs.Empty);
             Controls.Add(menu);
         }
@@ -42,8 +66,11 @@ namespace DiamondKartCup.UI
                 $"Тип   {drive.Name}\r\nНазвание   {kart.PowertrainName}\r\nЦена двигателя   {Theme.Money(drive.CostRub)}\r\n\r\n" +
                 $"Пилот   {kart.Pilot.Name}\r\nГонорар   {Theme.Money(kart.Pilot.Salary)}", 14, Theme.Fg,
                 align: ContentAlignment.TopLeft);
-            summary.Bounds = new Rectangle(22, 84, 470, 205);
+            summary.Bounds = new Rectangle(22, 84, 470, 170);
             card.Controls.Add(summary);
+            var total = Theme.Lbl($"Стоимость сборки   {Theme.Money(kart.TotalCost)}", 15, Theme.Gold, FontStyle.Bold);
+            total.Bounds = new Rectangle(22, 259, 470, 36);
+            card.Controls.Add(total);
         }
     }
 }

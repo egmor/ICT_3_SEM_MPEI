@@ -39,10 +39,8 @@ namespace DiamondKartCup.UI
 
             Gfx.Text(g, DifficultyInfo.Title(Level), Theme.F(17f, FontStyle.Bold), Theme.Fg, new RectangleF(16, 10, Width - 32, 34));
             Gfx.Text(g, DifficultyInfo.Description(Level), Theme.F(9f), Theme.Muted, new RectangleF(16, 42, Width - 32, 38), StringAlignment.Near, StringAlignment.Near, true);
-            Gfx.Text(g, "Ваш бюджет", Theme.F(9f), Theme.Muted, new RectangleF(16, 86, Width - 32, 18));
-            Gfx.Text(g, Theme.Money(DifficultyInfo.PlayerBudget(Level)), Theme.F(13f, FontStyle.Bold), Theme.Good, new RectangleF(16, 102, Width - 32, 26));
-            Gfx.Text(g, "Бюджет соперника", Theme.F(9f), Theme.Muted, new RectangleF(16, 132, Width - 32, 18));
-            Gfx.Text(g, Theme.Money(DifficultyInfo.OpponentBudget(Level)), Theme.F(13f, FontStyle.Bold), Theme.Bad, new RectangleF(16, 148, Width - 32, 26));
+            Gfx.Text(g, "Ваш бюджет", Theme.F(9f), Theme.Muted, new RectangleF(16, 100, Width - 32, 20));
+            Gfx.Text(g, Theme.Money(DifficultyInfo.PlayerBudget(Level)), Theme.F(17f, FontStyle.Bold), Theme.Good, new RectangleF(16, 122, Width - 32, 35));
         }
     }
 
