@@ -24,4 +24,4 @@
 
 Трасса «Сочи Автодром» перенесена в игровой масштаб (около 1,05 км). Источник геометрии — [F1 Circuits GeoJSON, конфигурация Сочи 2014](https://github.com/bacinger/f1-circuits/blob/master/circuits/ru-2014.geojson).
 
-Спутниковый фон содержит обработанные данные Copernicus Sentinel‑2 за 2026 год (*Contains modified Copernicus Sentinel data 2026*). Снимок от 26 октября приведён к координатам трассы и обрезан под игровой экран. [Сцена Sentinel‑2 L2A](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_37TEJ_20261026_0_L2A) доступна через Earth Search.
+Фон гонки использует присланную схему автодрома. Положение болидов на схеме соответствует прогрессу круга в симуляторе.

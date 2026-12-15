@@ -41,10 +41,6 @@ namespace DiamondKartCup.UI
             var trackName = Theme.Lbl(Track.Name, 13, Theme.Muted, FontStyle.Bold);
             trackName.Bounds = new Rectangle(930, 284, 230, 42);
             Controls.Add(trackName);
-            var credit = Theme.Lbl("Снимок Copernicus Sentinel‑2\r\n26.10.2026", 9, Theme.Muted);
-            credit.Bounds = new Rectangle(930, 657, 230, 53);
-            Controls.Add(credit);
-
             AddLegend("Вы", session.PlayerColor, 174);
             AddLegend("Соперник", session.OpponentColor, 224);
             timer.Interval = 16;

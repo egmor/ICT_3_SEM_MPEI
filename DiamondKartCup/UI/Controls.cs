@@ -48,30 +48,27 @@ namespace DiamondKartCup.UI
 
     internal sealed class TrackView : CanvasControl
     {
-        // Границы спутникового кадра в тех же игровых координатах, что и осевая линия.
-        private static readonly RectangleF SatelliteBounds = RectangleF.FromLTRB(-30, -60, 365, 272);
-        private readonly Bitmap satellite = LoadSatellite();
+        private readonly Bitmap map = LoadMap();
+        private RectangleF imageBounds;
         private Track track;
         private CompetitorRun runA, runB;
         private Color colorA, colorB;
         private string nameA = "Вы", nameB = "Соперник";
         private double simTime;
-        private PointF[] pts;
-        private float scale, offX, offY;
         private readonly List<PointF> trailA = new List<PointF>();
         private readonly List<PointF> trailB = new List<PointF>();
         public string Banner { get; set; }
 
-        private static Bitmap LoadSatellite()
+        private static Bitmap LoadMap()
         {
-            using var stream = typeof(TrackView).Assembly.GetManifestResourceStream("DiamondKartCup.SochiSatellite");
+            using var stream = typeof(TrackView).Assembly.GetManifestResourceStream("DiamondKartCup.SochiMap");
             using var original = new Bitmap(stream);
             return new Bitmap(original);
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) satellite?.Dispose();
+            if (disposing) map?.Dispose();
             base.Dispose(disposing);
         }
 
@@ -86,24 +83,14 @@ namespace DiamondKartCup.UI
 
         private void Relayout()
         {
-            if (track == null || Width < 50 || Height < 50) return;
-            double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
-            for (int i = 0; i < track.Count; i++)
-            {
-                if (track.X[i] < minX) minX = track.X[i];
-                if (track.X[i] > maxX) maxX = track.X[i];
-                if (track.Y[i] < minY) minY = track.Y[i];
-                if (track.Y[i] > maxY) maxY = track.Y[i];
-            }
-            const float margin = 46f;
-            scale = (float)Math.Min((Width - 2 * margin) / (maxX - minX), (Height - 2 * margin) / (maxY - minY));
-            offX = (float)(Width / 2.0 - (minX + maxX) / 2.0 * scale);
-            offY = (float)(Height / 2.0 - (minY + maxY) / 2.0 * scale);
-            pts = new PointF[track.Count];
-            for (int i = 0; i < track.Count; i++) pts[i] = Map(track.X[i], track.Y[i]);
+            if (track == null || Width <= 0 || Height <= 0) return;
+            float scale = Math.Min((float)Width / map.Width, (float)Height / map.Height);
+            float width = map.Width * scale;
+            float height = map.Height * scale;
+            imageBounds = new RectangleF((Width - width) / 2, (Height - height) / 2, width, height);
+            trailA.Clear();
+            trailB.Clear();
         }
-
-        private PointF Map(double x, double y) => new PointF((float)(x * scale + offX), (float)(y * scale + offY));
 
         protected override void OnResize(EventArgs e)
         {
@@ -128,9 +115,9 @@ namespace DiamondKartCup.UI
 
         private PointF Where(CompetitorRun run)
         {
-            double x, y;
-            track.PositionAt(run.DistanceAt(simTime), out x, out y);
-            return Map(x, y);
+            var point = SochiMap.PositionAt(run.DistanceAt(simTime) / track.Length);
+            return new PointF(imageBounds.Left + point.X * imageBounds.Width / map.Width,
+                imageBounds.Top + point.Y * imageBounds.Height / map.Height);
         }
 
         private void Push(List<PointF> trail, CompetitorRun run)
@@ -148,24 +135,11 @@ namespace DiamondKartCup.UI
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Color.FromArgb(22, 26, 20));
-            if (track == null || pts == null) return;
+            g.Clear(Color.White);
+            if (track == null || imageBounds.IsEmpty) return;
 
-            var topLeft = Map(SatelliteBounds.Left, SatelliteBounds.Top);
-            var bottomRight = Map(SatelliteBounds.Right, SatelliteBounds.Bottom);
-            var imageBounds = RectangleF.FromLTRB(topLeft.X, topLeft.Y, bottomRight.X, bottomRight.Y);
-            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-            g.DrawImage(satellite, imageBounds);
-            using (var tint = new SolidBrush(Color.FromArgb(50, 0, 0, 0)))
-                g.FillRectangle(tint, ClientRectangle);
-
-            const float width = 14f;
-            using (var outline = new Pen(Color.FromArgb(210, 19, 23, 24), 6f) { LineJoin = LineJoin.Round })
-                g.DrawPolygon(outline, pts);
-            using (var centerline = new Pen(Color.FromArgb(218, 255, 238, 179), 2f) { LineJoin = LineJoin.Round })
-                g.DrawPolygon(centerline, pts);
-
-            DrawStartLine(g, width);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(map, imageBounds);
 
             DrawTrail(g, trailA, colorA);
             DrawTrail(g, trailB, colorB);
@@ -194,23 +168,6 @@ namespace DiamondKartCup.UI
             }
         }
 
-        private void DrawStartLine(Graphics g, float width)
-        {
-            PointF a = pts[0], b = pts[1];
-            float dx = b.X - a.X, dy = b.Y - a.Y;
-            float len = (float)Math.Sqrt(dx * dx + dy * dy);
-            if (len < 0.001f) return;
-            float nx = -dy / len, ny = dx / len;
-            int cells = 6;
-            for (int i = 0; i < cells; i++)
-            {
-                float t0 = -width / 2 + width * i / cells, t1 = -width / 2 + width * (i + 1) / cells;
-                var p0 = new PointF(a.X + nx * t0, a.Y + ny * t0);
-                var p1 = new PointF(a.X + nx * t1, a.Y + ny * t1);
-                using (var pen = new Pen(i % 2 == 0 ? Color.White : Color.Black, 5f)) g.DrawLine(pen, p0, p1);
-            }
-        }
-
         private static void DrawTrail(Graphics g, List<PointF> trail, Color c)
         {
             for (int i = 1; i < trail.Count; i++)
@@ -225,7 +182,9 @@ namespace DiamondKartCup.UI
         {
             using (var sh = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillEllipse(sh, p.X - 8, p.Y - 6, 18, 18);
             using (var br = new SolidBrush(c)) g.FillEllipse(br, p.X - 9, p.Y - 9, 18, 18);
-            using (var pen = new Pen(Color.White, 2.2f)) g.DrawEllipse(pen, p.X - 9, p.Y - 9, 18, 18);
+            using (var border = new Pen(Color.FromArgb(32, 36, 40), 3.5f))
+                g.DrawEllipse(border, p.X - 9, p.Y - 9, 18, 18);
+            using (var pen = new Pen(Color.White, 1.4f)) g.DrawEllipse(pen, p.X - 9, p.Y - 9, 18, 18);
             var r = new RectangleF(p.X - 67, p.Y - 33, 134, 18);
             using (var br = new SolidBrush(Color.FromArgb(170, 16, 18, 24))) Gfx.FillRound(g, br, r, 6);
             Gfx.Text(g, label, Theme.F(8.5f, FontStyle.Bold), Color.White, r, StringAlignment.Center);

@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Assets/Sochi-Sentinel2.jpg" LogicalName="DiamondKartCup.SochiSatellite" />
+    <EmbeddedResource Include="Assets/Sochi-Map.png" LogicalName="DiamondKartCup.SochiMap" />
   </ItemGroup>
 
 </Project>
