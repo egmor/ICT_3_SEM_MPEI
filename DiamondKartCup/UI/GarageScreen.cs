@@ -97,52 +97,30 @@ namespace DiamondKartCup.UI
         private void ShowEngines()
         {
             OpenPage("ДВС");
-            CatalogEntry<CombustionSpec> OpenEditor(CatalogEntry<CombustionSpec> selected = null)
-            {
-                bool hybrid = useEngine && useMotor;
-                string setup = hybrid ? $"гибрида с мотором «{motor.Name}» и пилотом {pilot.Name}" : $"ДВС и пилота {pilot.Name}";
-                SetupEstimate Estimate(CombustionSpec spec)
-                {
-                    var kart = new KartConfig { Ice = spec, Motor = hybrid ? motor.Value : null, Pilot = pilot.Value };
-                    return SetupEstimate.For(kart, session.Track, kart.IceCost);
-                }
-                return PartEditor.CreateEngine(FindForm(), Estimate, setup, selected);
-            }
             ShowCatalog(workshop.Engines, engine, EngineDetails, EngineModel.Cost, entry =>
             {
                 engine = entry;
                 useEngine = true;
                 useMotor = false;
                 UpdateSummary();
-            }, () => OpenEditor(), entry => OpenEditor(entry), "Создать ДВС", "Установить ДВС");
+            }, () => PartEditor.CreateEngine(FindForm()), "Создать ДВС", "Установить ДВС");
         }
 
         private void ShowMotors()
         {
             OpenPage("ЭЛЕКТРОДВИГАТЕЛЬ");
-            CatalogEntry<ElectricSpec> OpenEditor(CatalogEntry<ElectricSpec> selected = null)
-            {
-                bool hybrid = useEngine && useMotor;
-                string setup = hybrid ? $"гибрида с ДВС «{engine.Name}» и пилотом {pilot.Name}" : $"электроболида с пилотом {pilot.Name}";
-                SetupEstimate Estimate(ElectricSpec spec)
-                {
-                    var kart = new KartConfig { Ice = hybrid ? engine.Value : null, Motor = spec, Pilot = pilot.Value };
-                    return SetupEstimate.For(kart, session.Track, kart.MotorCost);
-                }
-                return PartEditor.CreateMotor(FindForm(), Estimate, setup, selected);
-            }
             ShowCatalog(workshop.Motors, motor, MotorDetails, MotorModel.Cost, entry =>
             {
                 motor = entry;
                 useEngine = false;
                 useMotor = true;
                 UpdateSummary();
-            }, () => OpenEditor(), entry => OpenEditor(entry), "Создать электродвигатель", "Установить электродвигатель");
+            }, () => PartEditor.CreateMotor(FindForm()), "Создать электродвигатель", "Установить электродвигатель");
         }
 
         private void ShowCatalog<T>(List<CatalogEntry<T>> entries, CatalogEntry<T> selected,
             Func<T, string> describe, Func<T, int> price, Action<CatalogEntry<T>> install, Func<CatalogEntry<T>> create,
-            Action<CatalogEntry<T>> inspect, string createText, string installText)
+            string createText, string installText)
         {
             var list = CatalogList(entries, selected, price);
             var details = AddLabel(page, "", 462, 16, 630, 288, 15, Theme.Fg, align: ContentAlignment.TopLeft);
@@ -156,8 +134,6 @@ namespace DiamondKartCup.UI
             }
             list.SelectedIndexChanged += (s, e) => RefreshDetails();
             RefreshDetails();
-            AddButton(page, "Параметры и подсказки", 462, 318, 315, 48, Theme.Card,
-                () => inspect((CatalogEntry<T>)list.SelectedItem));
             AddButton(page, createText, 0, 456, 420, 55, Theme.Card, () => AddCreated(entries, list, create));
             AddButton(page, installText, 462, 456, 630, 55, Theme.Accent, () =>
             {
@@ -332,12 +308,10 @@ namespace DiamondKartCup.UI
                 RefreshPreparation();
             };
             list.SelectedIndexChanged += (s, e) => RefreshPreparation();
-            SetupEstimate Estimate(Pilot candidate) => SetupEstimate.For(BuildConfig(candidate), session.Track, candidate.Salary);
-            string setup = $"установленной силовой установки «{BuildConfig(pilot.Value).PowertrainName}»";
             AddButton(page, "Параметры пилота", 786, 318, 306, 48, Theme.Card,
-                () => PartEditor.CreatePilot(FindForm(), Estimate, setup, (CatalogEntry<Pilot>)list.SelectedItem));
+                () => PartEditor.CreatePilot(FindForm(), (CatalogEntry<Pilot>)list.SelectedItem));
             AddButton(page, "Создать пилота", 0, 456, 420, 55, Theme.Card,
-                () => AddCreated(workshop.Pilots, list, () => PartEditor.CreatePilot(FindForm(), Estimate, setup)));
+                () => AddCreated(workshop.Pilots, list, () => PartEditor.CreatePilot(FindForm())));
             RefreshPreparation();
         }
 
