@@ -13,6 +13,13 @@ namespace DiamondKartCup.Core
             TotalTime = totalTime;
         }
 
+        // Отставание по времени прохождения одной и той же точки круга.
+        public double GapToLeader(double time, CompetitorRun leader)
+        {
+            double elapsed = Math.Clamp(time, 0.0, TotalTime);
+            return Math.Max(0.0, elapsed - elapsed / TotalTime * leader.TotalTime);
+        }
+
         // Отображаем весь круг с постоянной средней скоростью.
         public double DistanceAt(double time) => trackLength * Math.Clamp(time / TotalTime, 0.0, 1.0);
     }

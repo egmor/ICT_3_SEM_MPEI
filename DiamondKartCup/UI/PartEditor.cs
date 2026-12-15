@@ -148,7 +148,7 @@ namespace DiamondKartCup.UI
         public static CatalogEntry<Pilot> CreatePilot(IWin32Window owner)
         {
             using var editor = new PartEditor("Создать пилота");
-            var name = editor.Field("Имя пилота", "Мой пилот", 28);
+            var name = editor.Field("Имя и фамилия пилота", "Мой пилот", 28);
             var skill = editor.Field("Мастерство (50–99)", "95", 2, true);
             var weight = editor.Field("Вес, кг (55–90)", "65", 5, true, true);
             var hint = Theme.Lbl("Мастерство влияет на повороты, а меньший вес улучшает разгон.\r\nОба параметра влияют на гонорар.", 10, Theme.Muted);

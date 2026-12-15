@@ -13,6 +13,7 @@ namespace DiamondKartCup.UI
         private readonly Timer timer = new Timer();
         private readonly Stopwatch watch = new Stopwatch();
         private readonly Label clock;
+        private readonly RaceTiming timing;
         private readonly CompetitorRun player;
         private readonly CompetitorRun opponent;
         private readonly double endTime;
@@ -43,6 +44,9 @@ namespace DiamondKartCup.UI
             Controls.Add(trackName);
             AddLegend("Вы", session.PlayerColor, 174);
             AddLegend("Соперник", session.OpponentColor, 224);
+
+            timing = new RaceTiming(session, player, opponent) { Bounds = new Rectangle(926, 349, 238, 150) };
+            Controls.Add(timing);
             timer.Interval = 16;
             timer.Tick += OnTick;
         }
@@ -72,6 +76,7 @@ namespace DiamondKartCup.UI
             view.Banner = elapsed < 0 ? Math.Ceiling(-elapsed).ToString() : elapsed < 0.65 ? "СТАРТ" : "";
             view.SimTime = time;
             clock.Text = Theme.Num(time, 2) + " с";
+            timing.UpdateTime(time);
             if (time < endTime) return;
 
             timer.Stop();
