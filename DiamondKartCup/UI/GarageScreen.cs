@@ -265,7 +265,7 @@ namespace DiamondKartCup.UI
             var hired = AddLabel(page, "", 462, 134, 630, 35, 13);
             var estimate = AddLabel(page, "", 462, 183, 630, 58, 21, Theme.Fg, FontStyle.Bold);
             var cost = AddLabel(page, "", 462, 255, 630, 38, 13);
-            var weightHint = AddLabel(page, "Меньший вес пилота улучшает разгон болида.", 462, 384, 630, 44, 12, Theme.Muted);
+            var weightHint = AddLabel(page, "Повороты помогают отыгрывать отрыв. Вес влияет на разгон.", 462, 384, 630, 44, 12, Theme.Muted);
             weightHint.BackColor = Theme.Card;
             weightHint.Padding = new Padding(12, 0, 0, 0);
             var hire = AddButton(page, "Нанять пилота", 462, 318, 300, 48, Theme.Card);
@@ -282,8 +282,9 @@ namespace DiamondKartCup.UI
             {
                 var candidate = (CatalogEntry<Pilot>)list.SelectedItem;
                 details.ForeColor = candidate.CreatedByPlayer ? Theme.Gold : Theme.Fg;
-                details.Text = $"{candidate.Name}\r\nМастерство   {candidate.Value.Skill} из 99   ·   " +
-                    $"{candidate.Value.WeightKg:g} кг\r\nГонорар   {Theme.Money(candidate.Value.Salary)}";
+                details.Text = $"{candidate.Name}   ·   {candidate.Value.WeightKg:g} кг\r\n" +
+                    $"Повороты   {candidate.Value.Skill}    Старт   {candidate.Value.LaunchSkill}    Торможение   {candidate.Value.BrakingSkill}\r\n" +
+                    $"Гонорар   {Theme.Money(candidate.Value.Salary)}";
                 var cfg = BuildConfig(candidate.Value);
                 double seconds = RaceSimulator.Run(cfg, session.Track).TotalTime;
                 hired.Text = $"Нанят   {pilot.Name}";

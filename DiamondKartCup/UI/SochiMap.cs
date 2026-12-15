@@ -36,9 +36,15 @@ namespace DiamondKartCup.UI
 
         private static readonly double[] Distances = Measure();
 
+        // Сопоставление поворотов в симуляции и на схеме: масштаб рисунка местами отличается.
+        private static readonly double[] TrackAnchors =
+            { 0, 0.03428, 0.16465, 0.27250, 0.39027, 0.46741, 0.58342, 0.77317, 0.83467, 0.85408, 0.91812, 0.94580, 1 };
+        private static readonly int[] MapAnchors =
+            { 0, 1, 5, 18, 25, 32, 39, 52, 58, 62, 65, 67, Centerline.Length };
+
         public static PointF PositionAt(double progress)
         {
-            double distance = Math.Clamp(progress, 0, 1) * Distances[^1];
+            double distance = MapDistance(Math.Clamp(progress, 0, 1));
             if (distance == Distances[^1]) return Centerline[0];
 
             int index = Array.BinarySearch(Distances, distance);
@@ -49,6 +55,27 @@ namespace DiamondKartCup.UI
             var b = Centerline[next % Centerline.Length];
             float fraction = (float)((distance - Distances[next - 1]) / (Distances[next] - Distances[next - 1]));
             return new PointF(a.X + (b.X - a.X) * fraction, a.Y + (b.Y - a.Y) * fraction);
+        }
+
+        private static double MapDistance(double progress)
+        {
+            int index = Array.BinarySearch(TrackAnchors, progress);
+            if (index >= 0) return Distances[MapAnchors[index]];
+            int next = ~index;
+            int previous = next - 1;
+            double length = TrackAnchors[next] - TrackAnchors[previous];
+            double t = (progress - TrackAnchors[previous]) / length;
+            double first = Distances[MapAnchors[previous]];
+            double last = Distances[MapAnchors[next]];
+
+            double Slope(int segment) => (Distances[MapAnchors[segment + 1]] - Distances[MapAnchors[segment]]) /
+                (TrackAnchors[segment + 1] - TrackAnchors[segment]);
+            double slope = (last - first) / length;
+            double firstSlope = Math.Min(slope, Slope(previous == 0 ? TrackAnchors.Length - 2 : previous - 1));
+            double lastSlope = Math.Min(slope, Slope(next == TrackAnchors.Length - 1 ? 0 : next));
+            // Монотонная интерполяция сохраняет скорость непрерывной на границах участков.
+            return first + (last - first) * t * t * (3 - 2 * t) +
+                length * t * (1 - t) * (firstSlope * (1 - t) - lastSlope * t);
         }
 
         private static double[] Measure()

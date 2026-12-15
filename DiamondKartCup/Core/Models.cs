@@ -34,29 +34,34 @@ namespace DiamondKartCup.Core
         public string Name { get; }
         public int Skill { get; }                 // мастерство по шкале 50–99
         public double WeightKg { get; }
-        public int Salary => SalaryFor(Skill, WeightKg);
+        public int LaunchSkill { get; }
+        public int BrakingSkill { get; }
+        public int Salary => SalaryFor(Skill, WeightKg, LaunchSkill, BrakingSkill);
         public double CornerSpeedFactor => 1.0 - (100 - Skill) * 0.004;
 
-        public Pilot(string name, int skill, double weightKg)
+        public Pilot(string name, int skill, double weightKg, int launchSkill = 75, int brakingSkill = 75)
         {
             Name = name;
             Skill = skill;
             WeightKg = weightKg;
+            LaunchSkill = launchSkill;
+            BrakingSkill = brakingSkill;
         }
 
         public const int MinSkillPercent = 50;
         public const int MaxSkillPercent = 99;
         public const int MinWeightKg = 55;
         public const int MaxWeightKg = 90;
-        public static int MinimumSalary => SalaryFor(MinSkillPercent, MaxWeightKg);
+        public static int MinimumSalary => SalaryFor(MinSkillPercent, MaxWeightKg, MinSkillPercent, MinSkillPercent);
 
-        public static int SalaryFor(int skill, double weightKg)
+        private static int SalaryFor(int skill, double weightKg, int launchSkill, int brakingSkill)
         {
             double baseSalary = 5000 + (skill - MinSkillPercent) * 900;
             double experience = Math.Max(0, skill - 80) * 3200 + Math.Max(0, skill - 87) * 9000;
             int elitePremium = skill >= 90 ? 30000 : 0;
             double weightPremium = (MaxWeightKg - weightKg) * 650;
-            return (int)Math.Round((baseSalary + experience + elitePremium + weightPremium) / 1000) * 1000;
+            double specialty = (launchSkill - 75) * 300 + (brakingSkill - 75) * 400;
+            return Math.Max(5000, (int)Math.Round((baseSalary + experience + elitePremium + weightPremium + specialty) / 1000) * 1000);
         }
     }
 
@@ -64,13 +69,13 @@ namespace DiamondKartCup.Core
     {
         public static readonly IReadOnlyList<Pilot> All = new List<Pilot>
         {
-            new Pilot("Артём Громов",   98, 72),
-            new Pilot("Елена Вихрева",  92, 56),
-            new Pilot("Максим Дорин",   88, 68),
-            new Pilot("Кирилл Стрелец", 85, 74),
-            new Pilot("Ольга Шторм",    80, 60),
-            new Pilot("Денис Новик",    75, 80),
-            new Pilot("Илья Соколов", Pilot.MinSkillPercent, Pilot.MaxWeightKg),
+            new Pilot("Артём Громов",   98, 72, 75, 97),
+            new Pilot("Елена Вихрева",  92, 56, 86, 86),
+            new Pilot("Максим Дорин",   88, 68, 70, 85),
+            new Pilot("Кирилл Стрелец", 85, 74, 95, 65),
+            new Pilot("Ольга Шторм",    80, 60, 65, 94),
+            new Pilot("Денис Новик",    75, 80, 90, 62),
+            new Pilot("Илья Соколов", Pilot.MinSkillPercent, Pilot.MaxWeightKg, 50, 50),
         };
     }
 

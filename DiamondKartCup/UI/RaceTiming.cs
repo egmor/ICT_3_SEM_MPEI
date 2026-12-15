@@ -38,7 +38,7 @@ namespace DiamondKartCup.UI
 
         public void UpdateTime(double seconds)
         {
-            bool playerLeads = seconds <= 0 || player.TotalTime <= opponent.TotalTime;
+            bool playerLeads = player.Leads(opponent, seconds);
             playerRow.Top = playerLeads ? FirstRowY : SecondRowY;
             opponentRow.Top = playerLeads ? SecondRowY : FirstRowY;
             playerPlace.Text = playerLeads ? "1" : "2";

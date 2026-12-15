@@ -164,9 +164,11 @@ namespace DiamondKartCup.UI
         {
             using var editor = new PartEditor("Создать пилота");
             var name = editor.Field("Имя и фамилия пилота", "Мой пилот", 28);
-            var skill = editor.Field("Мастерство (50–99)", "95", 2, true);
+            var skill = editor.Field("Повороты (50–99)", "88", 2, true);
+            var launch = editor.Field("Старт (50–99)", "75", 2, true);
+            var brake = editor.Field("Торможение (50–99)", "75", 2, true);
             var weight = editor.Field("Вес, кг (55–90)", "65", 5, true, true);
-            var hint = Theme.Lbl("Мастерство влияет на повороты, а меньший вес улучшает разгон.\r\nОба параметра влияют на гонорар.", 10, Theme.Muted);
+            var hint = Theme.Lbl("Высокий навык поворотов помогает поддерживать скорость.\r\nТорможение позволяет позже сбросить скорость перед поворотом,\r\nа навык старта даёт преимущество на первых метрах.", 10, Theme.Muted);
             hint.Bounds = new Rectangle(24, editor.rowY, 592, 60);
             editor.Controls.Add(hint);
 
@@ -175,7 +177,9 @@ namespace DiamondKartCup.UI
                 string title = ReadName(name);
                 int driving = (int)Read(skill, Pilot.MinSkillPercent, Pilot.MaxSkillPercent);
                 double mass = Read(weight, Pilot.MinWeightKg, Pilot.MaxWeightKg);
-                return new CatalogEntry<Pilot>(title, new Pilot(title, driving, mass), true);
+                int launching = (int)Read(launch, Pilot.MinSkillPercent, Pilot.MaxSkillPercent);
+                int braking = (int)Read(brake, Pilot.MinSkillPercent, Pilot.MaxSkillPercent);
+                return new CatalogEntry<Pilot>(title, new Pilot(title, driving, mass, launching, braking), true);
             });
         }
 
