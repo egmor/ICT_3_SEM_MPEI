@@ -17,6 +17,8 @@ namespace DiamondKartCup.Core
 
         public RaceStart(double holdSeconds) => lightsOutAt = LightCount * LightInterval + holdSeconds;
 
+        public static double PickOpponentReaction(Random random) => random.Next(10, 31) / 100.0;
+
         public int LitLightsAt(double elapsed) => SignalTime.HasValue ? 0
             : Math.Clamp((int)(elapsed / LightInterval), 0, LightCount);
 
@@ -43,6 +45,6 @@ namespace DiamondKartCup.Core
         }
     }
 
-    internal sealed record RaceResult(double? PlayerTime, double? OpponentTime, double? ReactionTime,
-        StartPenalty Penalty = StartPenalty.None);
+    internal sealed record RaceResult(double? PlayerTime, double? OpponentTime, double? PlayerReaction,
+        double? OpponentReaction, StartPenalty Penalty = StartPenalty.None);
 }

@@ -166,26 +166,34 @@ namespace DiamondKartCup.UI
 
         private void DrawStartLights(Graphics g, int lit)
         {
-            const int diameter = 40, spacing = 54;
+            const int diameter = 70, spacing = 86;
             const int groupWidth = (RaceStart.LightCount - 1) * spacing + diameter;
             float x = (Width - groupWidth) / 2f;
-            using var panel = new SolidBrush(Color.FromArgb(240, 16, 18, 24));
+            float y = Height * 0.55f - 118;
+            float left = x - 34;
+            const int panelWidth = groupWidth + 68;
+            using var panel = new SolidBrush(Color.FromArgb(244, 16, 18, 24));
             using var red = new SolidBrush(Color.FromArgb(255, 48, 48));
             using var dark = new SolidBrush(Color.FromArgb(65, 68, 74));
-            using var outline = new Pen(Color.FromArgb(126, 130, 139), 1.5f);
-            Gfx.FillRound(g, panel, new RectangleF(x - 20, 18, groupWidth + 40, 108), 12);
+            using var outline = new Pen(Color.FromArgb(126, 130, 139), 2f);
+            Gfx.FillRound(g, panel, new RectangleF(left, y, panelWidth, 236), 18);
 
             for (int i = 0; i < RaceStart.LightCount; i++)
             {
-                var lamp = new RectangleF(x + i * spacing, 34, diameter, diameter);
+                var lamp = new RectangleF(x + i * spacing, y + 28, diameter, diameter);
                 g.FillEllipse(i < lit ? red : dark, lamp);
                 g.DrawEllipse(outline, lamp);
             }
 
-            using var font = Theme.F(13, FontStyle.Bold);
+            using var titleFont = Theme.F(23, FontStyle.Bold);
+            using var instructionFont = Theme.F(12);
             string prompt = StartSignal ? "ПРОБЕЛ!" : "Ждите выключения огней";
-            Gfx.Text(g, prompt, font, StartSignal ? Theme.Gold : Theme.Fg,
-                new RectangleF(x - 20, 82, groupWidth + 40, 29), StringAlignment.Center);
+            Gfx.Text(g, prompt, titleFont, StartSignal ? Theme.Gold : Theme.Fg,
+                new RectangleF(left, y + 116, panelWidth, 48), StringAlignment.Center);
+            Gfx.Text(g, "Нажмите пробел в течение 1 с после сигнала.", instructionFont, Theme.Fg,
+                new RectangleF(left, y + 169, panelWidth, 25), StringAlignment.Center);
+            Gfx.Text(g, "Фальстарт или пропуск старта — DSQ.", instructionFont, Theme.Muted,
+                new RectangleF(left, y + 197, panelWidth, 25), StringAlignment.Center);
         }
 
         private static void DrawTrail(Graphics g, List<PointF> trail, Color c)
