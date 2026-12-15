@@ -48,6 +48,9 @@ namespace DiamondKartCup.UI
 
     internal sealed class TrackView : CanvasControl
     {
+        // Границы спутникового кадра в тех же игровых координатах, что и осевая линия.
+        private static readonly RectangleF SatelliteBounds = RectangleF.FromLTRB(-30, -60, 365, 272);
+        private readonly Bitmap satellite = LoadSatellite();
         private Track track;
         private CompetitorRun runA, runB;
         private Color colorA, colorB;
@@ -58,6 +61,19 @@ namespace DiamondKartCup.UI
         private readonly List<PointF> trailA = new List<PointF>();
         private readonly List<PointF> trailB = new List<PointF>();
         public string Banner { get; set; }
+
+        private static Bitmap LoadSatellite()
+        {
+            using var stream = typeof(TrackView).Assembly.GetManifestResourceStream("DiamondKartCup.SochiSatellite");
+            using var original = new Bitmap(stream);
+            return new Bitmap(original);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) satellite?.Dispose();
+            base.Dispose(disposing);
+        }
 
         public void Setup(Track t, CompetitorRun a, CompetitorRun b, Color ca, Color cb, string na, string nb)
         {
@@ -135,14 +151,19 @@ namespace DiamondKartCup.UI
             g.Clear(Color.FromArgb(22, 26, 20));
             if (track == null || pts == null) return;
 
-            float width = (float)(12.0 * scale);
-            using (var grass = new SolidBrush(Color.FromArgb(26, 32, 24))) g.FillRectangle(grass, 0, 0, Width, Height);
-            using (var kerb = new Pen(Color.FromArgb(235, 235, 235), width + 7f) { LineJoin = LineJoin.Round })
-                g.DrawPolygon(kerb, pts);
-            using (var asphalt = new Pen(Color.FromArgb(66, 70, 80), width) { LineJoin = LineJoin.Round })
-                g.DrawPolygon(asphalt, pts);
-            using (var mid = new Pen(Color.FromArgb(70, 255, 255, 255), 1.5f) { DashStyle = DashStyle.Dash, LineJoin = LineJoin.Round })
-                g.DrawPolygon(mid, pts);
+            var topLeft = Map(SatelliteBounds.Left, SatelliteBounds.Top);
+            var bottomRight = Map(SatelliteBounds.Right, SatelliteBounds.Bottom);
+            var imageBounds = RectangleF.FromLTRB(topLeft.X, topLeft.Y, bottomRight.X, bottomRight.Y);
+            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+            g.DrawImage(satellite, imageBounds);
+            using (var tint = new SolidBrush(Color.FromArgb(50, 0, 0, 0)))
+                g.FillRectangle(tint, ClientRectangle);
+
+            const float width = 14f;
+            using (var outline = new Pen(Color.FromArgb(210, 19, 23, 24), 6f) { LineJoin = LineJoin.Round })
+                g.DrawPolygon(outline, pts);
+            using (var centerline = new Pen(Color.FromArgb(218, 255, 238, 179), 2f) { LineJoin = LineJoin.Round })
+                g.DrawPolygon(centerline, pts);
 
             DrawStartLine(g, width);
 

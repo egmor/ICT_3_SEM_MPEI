@@ -72,8 +72,8 @@ namespace DiamondKartCup.UI
         private void ShowHome()
         {
             OpenPage("ГАРАЖ", true);
-            AddButton(page, "ДВС", 140, 36, 390, 96, Color.FromArgb(249, 201, 62), ShowEngines, 20, Theme.Bg);
-            AddButton(page, "Электродвигатель", 590, 36, 390, 96, Color.FromArgb(114, 204, 248), ShowMotors, 20, Theme.Bg);
+            AddButton(page, "ДВС", 140, 36, 390, 96, Color.FromArgb(249, 201, 62), ShowEngines, 20, Theme.Bg, cornerRadius: 22);
+            AddButton(page, "Электродвигатель", 590, 36, 390, 96, Color.FromArgb(114, 204, 248), ShowMotors, 20, Theme.Bg, cornerRadius: 22);
             page.Paint += (sender, e) =>
             {
                 e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
@@ -84,7 +84,7 @@ namespace DiamondKartCup.UI
                 e.Graphics.DrawLine(pen, 335, 145, 480, 216);
                 e.Graphics.DrawLine(pen, 785, 145, 640, 216);
             };
-            AddButton(page, "Гибрид", 365, 232, 390, 96, Color.FromArgb(106, 218, 152), ShowHybrid, 20, Theme.Bg);
+            AddButton(page, "Гибрид", 365, 232, 390, 96, Color.FromArgb(106, 218, 152), ShowHybrid, 20, Theme.Bg, cornerRadius: 22);
             var prep = AddButton(page, "Подготовка к гонке", 680, 432, 420, 66, Theme.Accent, ShowPreparation, 17);
             prep.Enabled = CanPrepare;
             string budget = CanPrepare
@@ -337,10 +337,24 @@ namespace DiamondKartCup.UI
         }
 
         private static Button AddButton(Control parent, string text, int x, int y, int width, int height,
-            Color color, Action click = null, float size = 13, Color? foreground = null)
+            Color color, Action click = null, float size = 13, Color? foreground = null, int cornerRadius = 0)
         {
             var button = Theme.Btn(text, color, foreground ?? Theme.Fg, size);
             button.Bounds = new Rectangle(x, y, width, height);
+            if (cornerRadius > 0)
+            {
+                void RoundCorners()
+                {
+                    float radius = Math.Min(cornerRadius, Math.Min(button.Width, button.Height) / 2f);
+                    if (radius <= 0) return;
+                    using var outline = Gfx.RoundRect(button.ClientRectangle, radius);
+                    var previous = button.Region;
+                    button.Region = new Region(outline);
+                    previous?.Dispose();
+                }
+                button.SizeChanged += (s, e) => RoundCorners();
+                RoundCorners();
+            }
             if (click != null) button.Click += (s, e) => click();
             parent.Controls.Add(button);
             return button;

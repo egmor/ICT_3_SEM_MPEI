@@ -11,4 +11,8 @@
     <AssemblyName>DiamondKartCup</AssemblyName>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Assets/Sochi-Sentinel2.jpg" LogicalName="DiamondKartCup.SochiSatellite" />
+  </ItemGroup>
+
 </Project>
