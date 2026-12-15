@@ -45,23 +45,38 @@ namespace DiamondKartCup.UI
             using var editor = new PartEditor("Создать ДВС");
             var name = editor.Field("Название", "Мой ДВС", 28);
             var stroke = editor.Field("Число тактов (2 или 4)", "4", 1, true);
-            var displacement = editor.Field("Объём, см³", "250", 3, true);
-            int RpmDigits()
+            const string volumeCaption = "Объём, см³";
+            const string rpmCaption = "Обороты, об/мин";
+            var displacement = editor.Field(volumeCaption, "250", 3, true, out var volumeLabel);
+            var rpm = editor.Field(rpmCaption, "9500", 5, true, out var rpmLabel);
+
+            void ShowEngineLimits()
             {
-                var cycle = stroke.Text == "4" ? EngineStroke.FourStroke : EngineStroke.TwoStroke;
-                if (!int.TryParse(displacement.Text, out int cc)) return 5;
-                cc = Math.Clamp(cc, Limits.MinDisplacement(cycle), Limits.MaxDisplacement(cycle));
-                return Limits.MaxRpmFor(cycle, cc).ToString(CultureInfo.InvariantCulture).Length;
+                if (stroke.Text != "2" && stroke.Text != "4")
+                {
+                    volumeLabel.Text = volumeCaption;
+                    rpmLabel.Text = rpmCaption;
+                    return;
+                }
+
+                var cycle = stroke.Text == "2" ? EngineStroke.TwoStroke : EngineStroke.FourStroke;
+                int minVolume = Limits.MinDisplacement(cycle);
+                int maxVolume = Limits.MaxDisplacement(cycle);
+                volumeLabel.Text = $"{volumeCaption} ({minVolume}–{maxVolume})";
+                if (int.TryParse(displacement.Text, out int cc) && cc >= minVolume && cc <= maxVolume)
+                {
+                    int maxRpm = Limits.MaxRpmFor(cycle, cc);
+                    rpmLabel.Text = $"{rpmCaption} ({Limits.MinRpm}–{maxRpm})";
+                }
+                else
+                {
+                    rpmLabel.Text = rpmCaption;
+                }
             }
-            var rpm = editor.Field("Макс. обороты, об/мин", "9500", 5, true, wholeDigits: RpmDigits);
-            void UpdateRpmLength()
-            {
-                rpm.MaxLength = RpmDigits();
-                if (rpm.Text.Length > rpm.MaxLength) rpm.Clear();
-            }
-            stroke.TextChanged += (s, e) => UpdateRpmLength();
-            displacement.TextChanged += (s, e) => UpdateRpmLength();
-            UpdateRpmLength();
+
+            stroke.TextChanged += (s, e) => ShowEngineLimits();
+            displacement.TextChanged += (s, e) => ShowEngineLimits();
+            ShowEngineLimits();
             var compression = editor.Field("Степень сжатия", "10", 5, true, true, () => 2);
             var tank = editor.Field("Объём бака, л", "1", 4, true, true, () => 1);
             var turbo = new CheckBox
@@ -165,8 +180,12 @@ namespace DiamondKartCup.UI
         }
 
         private TextBox Field(string caption, string value, int maxLength, bool numeric = false, bool fraction = false, Func<int> wholeDigits = null)
+            => Field(caption, value, maxLength, numeric, out _, fraction, wholeDigits);
+
+        private TextBox Field(string caption, string value, int maxLength, bool numeric, out Label label,
+            bool fraction = false, Func<int> wholeDigits = null)
         {
-            var label = Theme.Lbl(caption, 11);
+            label = Theme.Lbl(caption, 11);
             label.Bounds = new Rectangle(24, rowY, 340, 34);
             Controls.Add(label);
 

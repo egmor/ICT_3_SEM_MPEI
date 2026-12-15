@@ -90,11 +90,10 @@ namespace DiamondKartCup.Core
         public static int MinDisplacement(EngineStroke s) => s == EngineStroke.TwoStroke ? 100 : 150;
         public static int MaxDisplacement(EngineStroke s) => s == EngineStroke.TwoStroke ? 250 : 400;
 
-        // Чем больше объём, тем ниже допустимые обороты (прочность коленвала и клапанов).
         public static int MaxRpmFor(EngineStroke s, int cc)
         {
-            double cap = s == EngineStroke.TwoStroke ? 15000.0 - (cc - 100) * 20.0 : 12000.0 - (cc - 150) * 16.0;
-            return (int)(Math.Floor(cap / 500.0) * 500.0);
+            if (s == EngineStroke.FourStroke) return 12000;
+            return (15000 - (cc - 100) * 20) / 500 * 500;
         }
 
         public static bool TurboAllowed(EngineStroke s) => s == EngineStroke.FourStroke;
