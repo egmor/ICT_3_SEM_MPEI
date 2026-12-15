@@ -24,6 +24,19 @@ namespace DiamondKartCup.UI
         public List<CatalogEntry<CombustionSpec>> Engines { get; } = new List<CatalogEntry<CombustionSpec>>
         {
             new CatalogEntry<CombustionSpec>("Старт 120", new CombustionSpec()),
+            new CatalogEntry<CombustionSpec>("Город 100", new CombustionSpec
+            {
+                DisplacementCc = 100, MaxRpm = 8500, CompressionRatio = 9, TankLiters = 1
+            }),
+            new CatalogEntry<CombustionSpec>("Трек 160", new CombustionSpec
+            {
+                Stroke = EngineStroke.FourStroke, DisplacementCc = 160,
+                MaxRpm = 11000, CompressionRatio = 11, TankLiters = 1
+            }),
+            new CatalogEntry<CombustionSpec>("Кубок 240", new CombustionSpec
+            {
+                DisplacementCc = 240, MaxRpm = 12000, CompressionRatio = 12, TankLiters = 1
+            }),
             new CatalogEntry<CombustionSpec>("Спринт 200", new CombustionSpec
             {
                 DisplacementCc = 200, MaxRpm = 12000, CompressionRatio = 11, TankLiters = 1
@@ -38,6 +51,18 @@ namespace DiamondKartCup.UI
         public List<CatalogEntry<ElectricSpec>> Motors { get; } = new List<CatalogEntry<ElectricSpec>>
         {
             new CatalogEntry<ElectricSpec>("Импульс 12", new ElectricSpec()),
+            new CatalogEntry<ElectricSpec>("Эконом 5", new ElectricSpec
+            {
+                PowerKw = 5, CapacityKwh = 1, Chemistry = BatteryChemistry.LeadAcid
+            }),
+            new CatalogEntry<ElectricSpec>("Вектор 10", new ElectricSpec
+            {
+                PowerKw = 10, CapacityKwh = 0.5, Chemistry = BatteryChemistry.LiIonNmc
+            }),
+            new CatalogEntry<ElectricSpec>("Темп 16", new ElectricSpec
+            {
+                PowerKw = 16, CapacityKwh = 1.4, Chemistry = BatteryChemistry.LiFePO4
+            }),
             new CatalogEntry<ElectricSpec>("Разгон 20", new ElectricSpec
             {
                 PowerKw = 20, CapacityKwh = 1, Chemistry = BatteryChemistry.LiIonNmc

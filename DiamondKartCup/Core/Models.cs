@@ -5,7 +5,6 @@ namespace DiamondKartCup.Core
 {
     public enum EngineStroke { TwoStroke, FourStroke }
     public enum BatteryChemistry { LeadAcid, LiFePO4, LiIonNmc }
-    public enum BoostPolicy { CombustionFirst, ElectricFirst, Combined }
     public enum Difficulty { Rookie, Amateur, Pro, Champion }
 
     public class CombustionSpec
@@ -45,8 +44,18 @@ namespace DiamondKartCup.Core
             Salary = salary;
         }
 
-        public static int SalaryFor(double skill, double weightKg) =>
-            (int)Math.Round((30000 + (skill - 0.90) * 1500000 + (80 - weightKg) * 1800) / 1000) * 1000;
+        public const int MinSkillPercent = 50;
+        public const int MaxSkillPercent = 99;
+        public const int MinWeightKg = 55;
+        public const int MaxWeightKg = 90;
+        public static int MinimumSalary => SalaryFor(MinSkillPercent / 100.0, MaxWeightKg);
+
+        public static int SalaryFor(double skill, double weightKg)
+        {
+            double baseSalary = 5000 + (Math.Min(skill, 0.90) - 0.50) * 17500;
+            double experience = Math.Max(0, skill - 0.90) * 1500000;
+            return (int)Math.Round((baseSalary + experience + (MaxWeightKg - weightKg) * 1800) / 1000) * 1000;
+        }
     }
 
     public static class PilotPool
@@ -59,6 +68,7 @@ namespace DiamondKartCup.Core
             new Pilot("Кирилл Стрелец", 0.940, 74,  70000),
             new Pilot("Ольга Шторм",    0.925, 60,  52000),
             new Pilot("Денис Новик",    0.900, 80,  30000),
+            new Pilot("Илья Соколов", Pilot.MinSkillPercent / 100.0, Pilot.MaxWeightKg, Pilot.MinimumSalary),
         };
     }
 
@@ -130,9 +140,6 @@ namespace DiamondKartCup.Core
         private static double TurboGain(TurboCombustionSpec turbo) =>
             0.28 * turbo.BoostBar * (0.65 + 0.35 * turbo.TurbineRpm / 120000.0);
 
-        public static double BoostGain(CombustionSpec s) =>
-            s is TurboCombustionSpec turbo ? 1.08 + 0.36 * TurboGain(turbo) : 1.08;
-
         public static int Cost(CombustionSpec s)
         {
             bool two = s.Stroke == EngineStroke.TwoStroke;
@@ -163,13 +170,6 @@ namespace DiamondKartCup.Core
         public static double MotorMassKg(ElectricSpec s) => 1.5 + 0.5 * s.PowerKw;
         public static double MassKg(ElectricSpec s) => MotorMassKg(s) + BatteryMassKg(s);
 
-        // Электромотор даёт максимум на малых скоростях, к высоким прирост форсажа затухает.
-        public static double BoostGain(double speed)
-        {
-            double t = Limits.Clamp((speed - 10.0) / 22.0, 0.0, 1.0);
-            return 1.60 + (1.15 - 1.60) * t;
-        }
-
         public static int Cost(ElectricSpec s)
         {
             double c = 5200.0 * s.PowerKw + 24000.0 + s.CapacityKwh * CostPerKwh(s.Chemistry);
@@ -180,22 +180,23 @@ namespace DiamondKartCup.Core
     public sealed class KartConfig
     {
         public const double ChassisMassKg = 80.0;
-        public const int CombinedControllerCost = 18000;
 
         public CombustionSpec Ice { get; set; } = new CombustionSpec();
         public ElectricSpec Motor { get; set; } = new ElectricSpec();
-        public BoostPolicy Policy { get; set; } = BoostPolicy.CombustionFirst;
         public Pilot Pilot { get; set; }
 
         public int IceCost => Ice == null ? 0 : EngineModel.Cost(Ice);
         public int MotorCost => Motor == null ? 0 : MotorModel.Cost(Motor);
-        public int PolicyCost => Ice != null && Motor != null && Policy == BoostPolicy.Combined ? CombinedControllerCost : 0;
+        public string EngineName { get; set; }
+        public string MotorName { get; set; }
+        public string PowertrainName => Ice == null ? MotorName : Motor == null ? EngineName : EngineName + " + " + MotorName;
+        public int PowertrainCost => IceCost + MotorCost;
         public int PilotCost => Pilot == null ? 0 : Pilot.Salary;
-        public int TotalCost => IceCost + MotorCost + PolicyCost + PilotCost;
+        public int TotalCost => PowertrainCost + PilotCost;
 
         public IPowertrain CreatePowertrain()
         {
-            if (Ice != null && Motor != null) return new HybridPowertrain(Ice, Motor, Policy);
+            if (Ice != null && Motor != null) return new HybridPowertrain(Ice, Motor);
             if (Ice is TurboCombustionSpec turbo) return new TurboCombustionEngine(turbo);
             if (Ice != null) return new CombustionEngine(Ice);
             if (Motor != null) return new ElectricMotor(Motor);

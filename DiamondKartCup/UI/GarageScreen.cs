@@ -19,7 +19,6 @@ namespace DiamondKartCup.UI
         private CatalogEntry<Pilot> pilot;
         private bool useEngine = true;
         private bool useMotor = true;
-        private BoostPolicy policy = BoostPolicy.ElectricFirst;
 
         public event EventHandler BackRequested;
         public event EventHandler RaceRequested;
@@ -67,19 +66,38 @@ namespace DiamondKartCup.UI
             summary.Text = $"Установлено   {drive}     ·     Бюджет   {Theme.Money(session.PlayerBudget)}";
         }
 
+        private int RemainingBudget => session.PlayerBudget - BuildConfig(null).PowertrainCost;
+        private bool CanPrepare => RemainingBudget >= Pilot.MinimumSalary;
+
         private void ShowHome()
         {
             OpenPage("ГАРАЖ", true);
-            AddButton(page, "ДВС", 0, 42, 540, 126, Theme.Card, ShowEngines, 20);
-            AddButton(page, "Электродвигатель", 575, 42, 545, 126, Theme.Card, ShowMotors, 20);
-            AddButton(page, "Гибрид", 0, 194, 540, 126, Theme.Card, ShowHybrid, 20);
-            AddButton(page, "Подготовка к гонке", 575, 194, 545, 126, Theme.Accent, ShowPreparation, 20);
+            AddButton(page, "ДВС", 20, 36, 390, 96, Theme.Card, ShowEngines, 20);
+            AddButton(page, "Электродвигатель", 470, 36, 390, 96, Theme.Card, ShowMotors, 20);
+            page.Paint += (sender, e) =>
+            {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var pen = new Pen(Theme.Accent, 4)
+                {
+                    EndCap = System.Drawing.Drawing2D.LineCap.ArrowAnchor
+                };
+                e.Graphics.DrawLine(pen, 215, 145, 360, 222);
+                e.Graphics.DrawLine(pen, 665, 145, 520, 222);
+            };
+            AddButton(page, "Гибрид", 245, 232, 390, 96, Theme.Card, ShowHybrid, 20);
+            var prep = AddButton(page, "Подготовка к гонке", 680, 432, 420, 66, Theme.Accent, ShowPreparation, 17);
+            prep.Enabled = CanPrepare;
+            string budget = CanPrepare
+                ? $"На пилота осталось {Theme.Money(RemainingBudget)}"
+                : $"Для подготовки оставьте на пилота минимум {Theme.Money(Pilot.MinimumSalary)}.";
+            AddLabel(page, budget, 490, 374, 610, 44, 12, CanPrepare ? Theme.Muted : Theme.Bad,
+                align: ContentAlignment.MiddleRight);
         }
 
         private void ShowEngines()
         {
             OpenPage("ДВС");
-            ShowCatalog(workshop.Engines, engine, EngineDetails, entry =>
+            ShowCatalog(workshop.Engines, engine, EngineDetails, EngineModel.Cost, entry =>
             {
                 engine = entry;
                 useEngine = true;
@@ -91,7 +109,7 @@ namespace DiamondKartCup.UI
         private void ShowMotors()
         {
             OpenPage("ЭЛЕКТРОДВИГАТЕЛЬ");
-            ShowCatalog(workshop.Motors, motor, MotorDetails, entry =>
+            ShowCatalog(workshop.Motors, motor, MotorDetails, MotorModel.Cost, entry =>
             {
                 motor = entry;
                 useEngine = false;
@@ -101,10 +119,10 @@ namespace DiamondKartCup.UI
         }
 
         private void ShowCatalog<T>(List<CatalogEntry<T>> entries, CatalogEntry<T> selected,
-            Func<T, string> describe, Action<CatalogEntry<T>> install, Func<CatalogEntry<T>> create,
+            Func<T, string> describe, Func<T, int> price, Action<CatalogEntry<T>> install, Func<CatalogEntry<T>> create,
             string createText, string installText)
         {
-            var list = CatalogList(entries, selected);
+            var list = CatalogList(entries, selected, price);
             var details = AddLabel(page, "", 462, 16, 630, 288, 15, Theme.Fg, align: ContentAlignment.TopLeft);
             var feedback = AddLabel(page, "", 462, 392, 630, 52, 12, Theme.Fg);
             void RefreshDetails()
@@ -120,11 +138,11 @@ namespace DiamondKartCup.UI
             AddButton(page, installText, 462, 456, 630, 55, Theme.Accent, () =>
             {
                 install((CatalogEntry<T>)list.SelectedItem);
-                feedback.Text = "Двигатель установлен. Можно перейти к подготовке или собрать гибрид.";
+                feedback.Text = "Двигатель установлен.";
             });
         }
 
-        private ListBox CatalogList<T>(List<CatalogEntry<T>> entries, CatalogEntry<T> selected)
+        private ListBox CatalogList<T>(List<CatalogEntry<T>> entries, CatalogEntry<T> selected, Func<T, int> price = null)
         {
             var list = new ListBox
             {
@@ -141,10 +159,7 @@ namespace DiamondKartCup.UI
                 bool active = (e.State & DrawItemState.Selected) != 0;
                 using (var brush = new SolidBrush(active ? Theme.CardHi : Theme.Card))
                     e.Graphics.FillRectangle(brush, e.Bounds);
-                var bounds = Rectangle.Inflate(e.Bounds, -14, 0);
-                TextRenderer.DrawText(e.Graphics, item.Name, list.Font, bounds,
-                    item.CreatedByPlayer ? Theme.Gold : Theme.Fg,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                DrawCatalogEntry(e, list.Font, item, price);
                 if (active)
                     using (var brush = new SolidBrush(Theme.Accent))
                         e.Graphics.FillRectangle(brush, e.Bounds.X, e.Bounds.Y, 4, e.Bounds.Height);
@@ -168,13 +183,8 @@ namespace DiamondKartCup.UI
             OpenPage("ГИБРИД");
             AddLabel(page, "ДВС", 0, 18, 415, 28, 12);
             AddLabel(page, "Электродвигатель", 0, 111, 415, 28, 12);
-            AddLabel(page, "Форсаж", 0, 204, 415, 28, 12);
-            var engines = CatalogCombo(workshop.Engines, engine, 52);
-            var motors = CatalogCombo(workshop.Motors, motor, 145);
-            var strategies = Theme.Combo("Приоритет ДВС", "Приоритет электродвигателя", "Оба двигателя (+18 000 ₽)");
-            strategies.Bounds = new Rectangle(0, 238, 420, 37);
-            strategies.SelectedIndex = (int)policy;
-            page.Controls.Add(strategies);
+            var engines = CatalogCombo(workshop.Engines, engine, 52, EngineModel.Cost);
+            var motors = CatalogCombo(workshop.Motors, motor, 145, MotorModel.Cost);
 
             var details = AddLabel(page, "", 462, 20, 630, 260, 17, Theme.Fg, align: ContentAlignment.TopLeft);
             var feedback = AddLabel(page, "", 462, 360, 630, 42, 13);
@@ -185,21 +195,19 @@ namespace DiamondKartCup.UI
                 double iceKw = EngineModel.PeakPowerKw(ice);
                 double total = iceKw + electric.PowerKw;
                 double icePercent = 100 * iceKw / total;
-                var hybrid = new HybridPowertrain(ice, electric, (BoostPolicy)strategies.SelectedIndex);
+                var hybrid = new HybridPowertrain(ice, electric);
                 details.Text = $"ДВС {icePercent:F1}%  /  Электро {100 - icePercent:F1}%\r\n\r\n" +
                     $"Общая мощность ≈ {total * 1.35962:F1} л. с.\r\n\r\nЦена   {Theme.Money(hybrid.CostRub)}";
                 feedback.Text = "";
             }
             engines.SelectedIndexChanged += (s, e) => UpdatePower();
             motors.SelectedIndexChanged += (s, e) => UpdatePower();
-            strategies.SelectedIndexChanged += (s, e) => UpdatePower();
             UpdatePower();
 
             AddButton(page, "Собрать и установить гибрид", 462, 456, 630, 55, Theme.Accent, () =>
             {
                 engine = (CatalogEntry<CombustionSpec>)engines.SelectedItem;
                 motor = (CatalogEntry<ElectricSpec>)motors.SelectedItem;
-                policy = (BoostPolicy)strategies.SelectedIndex;
                 useEngine = true;
                 useMotor = true;
                 UpdateSummary();
@@ -207,7 +215,7 @@ namespace DiamondKartCup.UI
             });
         }
 
-        private ComboBox CatalogCombo<T>(List<CatalogEntry<T>> entries, CatalogEntry<T> selected, int y)
+        private ComboBox CatalogCombo<T>(List<CatalogEntry<T>> entries, CatalogEntry<T> selected, int y, Func<T, int> price)
         {
             var combo = Theme.Combo();
             combo.Bounds = new Rectangle(0, y, 420, 37);
@@ -221,23 +229,42 @@ namespace DiamondKartCup.UI
                 var entry = (CatalogEntry<T>)combo.Items[e.Index];
                 using (var brush = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? Theme.CardHi : Theme.Card))
                     e.Graphics.FillRectangle(brush, e.Bounds);
-                TextRenderer.DrawText(e.Graphics, entry.Name, combo.Font, e.Bounds,
-                    entry.CreatedByPlayer ? Theme.Gold : Theme.Fg,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                DrawCatalogEntry(e, combo.Font, entry, price);
                 e.DrawFocusRectangle();
             };
             page.Controls.Add(combo);
             return combo;
         }
 
+        private static void DrawCatalogEntry<T>(DrawItemEventArgs e, Font font, CatalogEntry<T> entry,
+            Func<T, int> price)
+        {
+            var bounds = Rectangle.Inflate(e.Bounds, -12, 0);
+            var color = entry.CreatedByPlayer ? Theme.Gold : Theme.Fg;
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+            if (price != null)
+            {
+                string amount = Theme.Money(price(entry.Value));
+                TextRenderer.DrawText(e.Graphics, amount, font, bounds, color, flags | TextFormatFlags.Right);
+                bounds.Width -= TextRenderer.MeasureText(e.Graphics, amount, font).Width + 14;
+            }
+            TextRenderer.DrawText(e.Graphics, entry.Name, font, bounds, color, flags);
+        }
+
         private void ShowPreparation()
         {
+            if (!CanPrepare) return;
+            if (pilot.Value.Salary > RemainingBudget)
+                pilot = workshop.Pilots.Find(entry => entry.Value.Salary == Pilot.MinimumSalary);
             OpenPage("ПОДГОТОВКА К ГОНКЕ");
             var list = CatalogList(workshop.Pilots, pilot);
             var details = AddLabel(page, "", 462, 16, 630, 105, 15, Theme.Fg, align: ContentAlignment.TopLeft);
             var hired = AddLabel(page, "", 462, 134, 630, 35, 13);
             var estimate = AddLabel(page, "", 462, 183, 630, 58, 21, Theme.Fg, FontStyle.Bold);
             var cost = AddLabel(page, "", 462, 255, 630, 38, 13);
+            var weightHint = AddLabel(page, "Меньший вес пилота улучшает разгон болида.", 462, 384, 630, 44, 12, Theme.Muted);
+            weightHint.BackColor = Theme.Card;
+            weightHint.Padding = new Padding(12, 0, 0, 0);
             var hire = AddButton(page, "Нанять пилота", 462, 318, 300, 48, Theme.Card);
             var race = AddButton(page, "НАЧАТЬ ГОНКУ", 462, 456, 630, 55, Theme.Accent, () =>
             {
@@ -249,7 +276,7 @@ namespace DiamondKartCup.UI
             {
                 var candidate = (CatalogEntry<Pilot>)list.SelectedItem;
                 details.ForeColor = candidate.CreatedByPlayer ? Theme.Gold : Theme.Fg;
-                details.Text = $"{candidate.Name}\r\n{candidate.Value.Skill * 100:F1}% скорости в поворотах   ·   " +
+                details.Text = $"{candidate.Name}\r\nМастерство   {candidate.Value.Skill * 100:0.##} из 99   ·   " +
                     $"{candidate.Value.WeightKg:g} кг\r\nГонорар   {Theme.Money(candidate.Value.Salary)}";
                 var cfg = BuildConfig(candidate.Value);
                 double seconds = RaceSimulator.Run(cfg, session.Track).TotalTime;
@@ -278,7 +305,8 @@ namespace DiamondKartCup.UI
         {
             Ice = useEngine ? engine.Value : null,
             Motor = useMotor ? motor.Value : null,
-            Policy = policy,
+            EngineName = engine.Name,
+            MotorName = motor.Name,
             Pilot = driver
         };
 

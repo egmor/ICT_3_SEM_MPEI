@@ -42,11 +42,6 @@ namespace DiamondKartCup.UI
         private void ShowMenu()
         {
             var menu = new MenuScreen(difficulty, playerColor);
-            menu.InfoRequested += (s, e) =>
-            {
-                using var form = new InfoForm();
-                form.ShowDialog(this);
-            };
             menu.StartRequested += ShowGarage;
             Swap(menu);
         }
@@ -69,15 +64,15 @@ namespace DiamondKartCup.UI
             garage.RaceRequested += (s, e) =>
             {
                 var race = new RaceScreen(session);
-                race.Finished += won => ShowResults(won);
+                race.Finished += ShowResults;
                 Swap(race);
             };
             Swap(garage);
         }
 
-        private void ShowResults(bool won)
+        private void ShowResults(double playerTime, double opponentTime)
         {
-            var result = new ResultScreen(won);
+            var result = new ResultScreen(session, playerTime, opponentTime);
             result.MenuRequested += (s, e) => ShowMenu();
             Swap(result);
         }

@@ -46,17 +46,32 @@ namespace DiamondKartCup.UI
             var name = editor.Field("Название", "Мой ДВС", 28);
             var stroke = editor.Field("Число тактов (2 или 4)", "4", 1, true);
             var displacement = editor.Field("Объём, см³", "250", 3, true);
-            var rpm = editor.Field("Макс. обороты, об/мин", "9500", 5, true);
-            var compression = editor.Field("Степень сжатия", "10", 5, true, true);
-            var tank = editor.Field("Объём бака, л", "1", 5, true, true);
+            int RpmDigits()
+            {
+                var cycle = stroke.Text == "4" ? EngineStroke.FourStroke : EngineStroke.TwoStroke;
+                if (!int.TryParse(displacement.Text, out int cc)) return 5;
+                cc = Math.Clamp(cc, Limits.MinDisplacement(cycle), Limits.MaxDisplacement(cycle));
+                return Limits.MaxRpmFor(cycle, cc).ToString(CultureInfo.InvariantCulture).Length;
+            }
+            var rpm = editor.Field("Макс. обороты, об/мин", "9500", 5, true, wholeDigits: RpmDigits);
+            void UpdateRpmLength()
+            {
+                rpm.MaxLength = RpmDigits();
+                if (rpm.Text.Length > rpm.MaxLength) rpm.Clear();
+            }
+            stroke.TextChanged += (s, e) => UpdateRpmLength();
+            displacement.TextChanged += (s, e) => UpdateRpmLength();
+            UpdateRpmLength();
+            var compression = editor.Field("Степень сжатия", "10", 5, true, true, () => 2);
+            var tank = editor.Field("Объём бака, л", "1", 4, true, true, () => 1);
             var turbo = new CheckBox
             {
                 Text = "Установить турбонаддув (4 такта)", ForeColor = Theme.Fg, Font = Theme.F(11),
-                Bounds = new Rectangle(24, editor.rowY, 592, 34)
+                Bounds = new Rectangle(24, editor.rowY, 592, 60)
             };
             editor.Controls.Add(turbo);
             editor.rowY += 40;
-            var pressure = editor.Field("Давление наддува, бар (0,1–2)", "1", 5, true, true);
+            var pressure = editor.Field("Давление наддува, бар (0,1–2)", "1", 4, true, true, () => 1);
             var turbineRpm = editor.Field("Обороты турбины (40 000–220 000)", "120000", 6, true);
             pressure.Enabled = turbineRpm.Enabled = false;
             turbo.CheckedChanged += (s, e) => pressure.Enabled = turbineRpm.Enabled = turbo.Checked;
@@ -93,9 +108,21 @@ namespace DiamondKartCup.UI
             var name = editor.Field("Название", "Мой электродвигатель", 28);
             var power = editor.Field("Мощность, кВт (3–30)", "15", 5, true, true);
             var battery = editor.Field("Ёмкость, кВт·ч (0,5–5)", "1", 5, true, true);
-            var chemistry = editor.Field("Тип батареи", "LiIonNmc", 8);
-            var hint = Theme.Lbl("Типы батарей   LeadAcid, LiFePO4, LiIonNmc", 10, Theme.Muted);
-            hint.Bounds = new Rectangle(24, editor.rowY, 592, 34);
+            var chemistryLabel = Theme.Lbl("Тип батареи", 11);
+            chemistryLabel.Bounds = new Rectangle(24, editor.rowY, 340, 34);
+            editor.Controls.Add(chemistryLabel);
+            var chemistry = Theme.Combo("Свинцово-кислотная", "LiFePO₄", "Литий-ионная NMC");
+            chemistry.AccessibleName = "Тип батареи";
+            chemistry.Bounds = new Rectangle(370, editor.rowY + 4, 246, 34);
+            chemistry.SelectedIndex = (int)BatteryChemistry.LiIonNmc;
+            editor.Controls.Add(chemistry);
+
+            var hint = Theme.Lbl(
+                "Свинцово-кислотная   ·   Самая дешёвая, но тяжёлая и с низким током разряда.\r\n\r\n" +
+                "LiFePO₄   ·   Средняя цена и масса, самый большой процент доступной ёмкости. Меньше отдаваемой мощности, чем у NMC.\r\n\r\n" +
+                "Литий-ионная NMC   ·   Самая лёгкая и выдерживает наибольший ток. Самая дорогая.",
+                11, Theme.Muted, align: ContentAlignment.TopLeft);
+            hint.Bounds = new Rectangle(24, editor.rowY + 56, 592, 208);
             editor.Controls.Add(hint);
 
             return editor.Edit(owner, () =>
@@ -105,7 +132,7 @@ namespace DiamondKartCup.UI
                 {
                     PowerKw = Read(power, Limits.MinMotorKw, Limits.MaxMotorKw),
                     CapacityKwh = Read(battery, Limits.MinCapacityKwh, Limits.MaxCapacityKwh),
-                    Chemistry = ReadChemistry(chemistry.Text.Trim())
+                    Chemistry = (BatteryChemistry)chemistry.SelectedIndex
                 };
                 if (spec.PowerKw > spec.CapacityKwh * Limits.MaxCRate(spec.Chemistry) + 1e-9)
                     throw new FormatException("Для этой мощности увеличьте ёмкость батареи или смените её тип.");
@@ -117,22 +144,22 @@ namespace DiamondKartCup.UI
         {
             using var editor = new PartEditor("Создать пилота");
             var name = editor.Field("Имя пилота", "Мой пилот", 28);
-            var skill = editor.Field("Скорость в поворотах, % (90–99)", "95", 5, true, true);
+            var skill = editor.Field("Мастерство (50–99)", "95", 5, true, true);
             var weight = editor.Field("Вес, кг (55–90)", "65", 5, true, true);
-            var hint = Theme.Lbl("Гонорар рассчитывается по скорости в поворотах и весу.", 10, Theme.Muted);
-            hint.Bounds = new Rectangle(24, editor.rowY, 592, 34);
+            var hint = Theme.Lbl("Мастерство влияет на повороты, а меньший вес улучшает разгон.\r\nОба параметра влияют на гонорар.", 10, Theme.Muted);
+            hint.Bounds = new Rectangle(24, editor.rowY, 592, 60);
             editor.Controls.Add(hint);
 
             return editor.Edit(owner, () =>
             {
                 string title = ReadName(name);
-                double driving = Read(skill, 90, 99) / 100;
-                double mass = Read(weight, 55, 90);
+                double driving = Read(skill, Pilot.MinSkillPercent, Pilot.MaxSkillPercent) / 100;
+                double mass = Read(weight, Pilot.MinWeightKg, Pilot.MaxWeightKg);
                 return new CatalogEntry<Pilot>(title, new Pilot(title, driving, mass, Pilot.SalaryFor(driving, mass)), true);
             });
         }
 
-        private TextBox Field(string caption, string value, int maxLength, bool numeric = false, bool fraction = false)
+        private TextBox Field(string caption, string value, int maxLength, bool numeric = false, bool fraction = false, Func<int> wholeDigits = null)
         {
             var label = Theme.Lbl(caption, 11);
             label.Bounds = new Rectangle(24, rowY, 340, 34);
@@ -149,10 +176,12 @@ namespace DiamondKartCup.UI
             rowY += 46;
             if (numeric)
             {
-                string pattern = fraction ? @"\A[0-9]*([.,][0-9]{0,2})?\z" : @"\A[0-9]*\z";
                 string previous = value;
                 field.TextChanged += (s, e) =>
                 {
+                    int digits = wholeDigits?.Invoke() ?? (fraction ? maxLength - 3 : maxLength);
+                    string integer = $@"\A[0-9]{{0,{digits}}}";
+                    string pattern = integer + (fraction ? @"([.,][0-9]{0,2})?\z" : @"\z");
                     if (Regex.IsMatch(field.Text, pattern))
                     {
                         previous = field.Text;
@@ -200,12 +229,5 @@ namespace DiamondKartCup.UI
             return number;
         }
 
-        private static BatteryChemistry ReadChemistry(string text)
-        {
-            foreach (var chemistry in Enum.GetValues<BatteryChemistry>())
-                if (string.Equals(chemistry.ToString(), text, StringComparison.OrdinalIgnoreCase))
-                    return chemistry;
-            throw new FormatException("Введите LeadAcid, LiFePO4 или LiIonNmc.");
-        }
     }
 }

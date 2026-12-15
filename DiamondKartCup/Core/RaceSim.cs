@@ -61,13 +61,7 @@ namespace DiamondKartCup.Core
             {
                 double vNext = vlim[(i + 1) % n];
                 double resist = dragK * v * v + rolling;
-                double fAvail = pt.DriveForce(v, st, false) * SimConst.DrivelineEff;
-                bool boosting = false;
-                if (st.BoostLeftS > 0.0 && fAvail < fTrac && track.Curvature[i] < 0.012 && v < vNext * 0.98)
-                {
-                    double fb = pt.DriveForce(v, st, true) * SimConst.DrivelineEff;
-                    if (fb > fAvail * 1.001) { fAvail = fb; boosting = true; }
-                }
+                double fAvail = pt.DriveForce(v, st) * SimConst.DrivelineEff;
                 double force = Math.Min(fAvail, fTrac);
                 double a = (force - resist) / m;
                 double v2 = v * v + 2.0 * a * ds;
@@ -81,8 +75,7 @@ namespace DiamondKartCup.Core
                 }
                 double vavg = 0.5 * (v + v1);
                 double dt = ds / vavg;
-                pt.Consume(used, vavg, dt, boosting, st);
-                if (boosting) st.BoostLeftS -= dt;
+                pt.Consume(used, vavg, dt, st);
                 t += dt;
                 cum[i + 1] = t;
                 v = v1;

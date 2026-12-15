@@ -17,7 +17,7 @@ namespace DiamondKartCup.UI
         private readonly CompetitorRun opponent;
         private readonly double endTime;
 
-        public event Action<bool> Finished;
+        public event Action<double, double> Finished;
 
         public RaceScreen(GameSession session)
         {
@@ -73,7 +73,7 @@ namespace DiamondKartCup.UI
             if (time < endTime) return;
 
             timer.Stop();
-            Finished?.Invoke(player.TotalTime <= opponent.TotalTime);
+            Finished?.Invoke(player.TotalTime, opponent.TotalTime);
         }
 
         protected override void Dispose(bool disposing)

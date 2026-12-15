@@ -46,60 +46,6 @@ namespace DiamondKartCup.UI
         }
     }
 
-    internal sealed class DiamondDiagram : CanvasControl
-    {
-        private BoostPolicy? highlight;
-        public BoostPolicy? Highlight { get { return highlight; } set { highlight = value; Invalidate(); } }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(BackColor);
-
-            float w = Width, h = Height;
-            float bw = Math.Min(150f, w * 0.44f), bh = Math.Min(28f, Math.Max(18f, h * 0.2f)), capH = 16f;
-            var top = new RectangleF(w / 2 - bw / 2, 2, bw, bh);
-            float bottomY = h - capH - bh - 2;
-            var bottom = new RectangleF(w / 2 - bw / 2, bottomY, bw, bh);
-            float midY = (top.Bottom + bottomY) / 2 - bh / 2;
-            var left = new RectangleF(w * 0.24f - bw / 2, midY, bw, bh);
-            var right = new RectangleF(w * 0.76f - bw / 2, midY, bw, bh);
-
-            bool leftOn = highlight == BoostPolicy.CombustionFirst || highlight == BoostPolicy.Combined;
-            bool rightOn = highlight == BoostPolicy.ElectricFirst || highlight == BoostPolicy.Combined;
-            Color leftColor = Theme.Accent, rightColor = Color.FromArgb(70, 200, 230);
-
-            Line(g, Center(bottom, true), Center(left, false), leftOn, leftColor);
-            Line(g, Center(left, true), Center(top, false), leftOn, leftColor);
-            Line(g, Center(bottom, true), Center(right, false), rightOn, rightColor);
-            Line(g, Center(right, true), Center(top, false), rightOn, rightColor);
-
-            Node(g, top, "IPowertrain", Theme.Line, false);
-            Node(g, left, "ICombustionEngine", leftColor, leftOn);
-            Node(g, right, "IElectricMotor", rightColor, rightOn);
-            Node(g, bottom, "IHybridPowertrain", Theme.Gold, true);
-            Gfx.Text(g, "DriveForce(), Consume(), BoostSource - конфликт разрешён здесь", Theme.F(7.5f), Theme.Muted,
-                new RectangleF(0, h - capH, w, capH), StringAlignment.Center);
-        }
-
-        private static PointF Center(RectangleF r, bool topEdge) =>
-            new PointF(r.X + r.Width / 2, topEdge ? r.Y : r.Bottom);
-
-        private static void Line(Graphics g, PointF a, PointF b, bool on, Color c)
-        {
-            using (var pen = new Pen(on ? c : Theme.Line, on ? 3f : 1.5f)) g.DrawLine(pen, a, b);
-        }
-
-        private static void Node(Graphics g, RectangleF r, string text, Color c, bool on)
-        {
-            using (var br = new SolidBrush(on ? Color.FromArgb(55, c) : Theme.Card)) Gfx.FillRound(g, br, r, 7);
-            using (var pen = new Pen(on ? c : Theme.Line, on ? 2f : 1f)) Gfx.DrawRound(g, pen, r, 7);
-            Gfx.Text(g, text, Theme.F(8.5f, FontStyle.Bold), Theme.Fg, r, StringAlignment.Center);
-        }
-    }
-
-    // ---------------------------------------------------------------- трасса и гонщики
     internal sealed class TrackView : CanvasControl
     {
         private Track track;

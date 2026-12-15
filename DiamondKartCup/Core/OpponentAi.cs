@@ -13,9 +13,7 @@ namespace DiamondKartCup.Core
                 case Difficulty.Pro:
                     return Kart(180, 11000, 11, 18, PilotPool.All[2]);
                 default:
-                    var kart = Kart(220, 12000, 11, 14, PilotPool.All[1]);
-                    kart.Policy = BoostPolicy.Combined;
-                    return kart;
+                    return Kart(220, 12000, 11, 15, PilotPool.All[1]);
             }
         }
 
@@ -34,7 +32,8 @@ namespace DiamondKartCup.Core
                     CapacityKwh = System.Math.Max(0.5, electricKw / 20)
                 },
                 Pilot = pilot,
-                Policy = BoostPolicy.ElectricFirst
+                EngineName = $"Серия {displacement}",
+                MotorName = $"Импульс {electricKw}"
             };
         }
     }

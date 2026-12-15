@@ -16,7 +16,6 @@ namespace DiamondKartCup.UI
         private Color selectedColor;
 
         public event Action<Difficulty, Color> StartRequested;
-        public event EventHandler InfoRequested;
 
         public MenuScreen(Difficulty level, Color color)
         {
@@ -79,11 +78,6 @@ namespace DiamondKartCup.UI
             start.Bounds = new Rectangle(840, 540, 310, 70);
             start.Click += (s, e) => StartRequested?.Invoke(this.level, selectedColor);
             Controls.Add(start);
-
-            var info = Theme.Btn("Что такое «алмаз смерти»?", Theme.Card, Theme.Fg, 11);
-            info.Bounds = new Rectangle(840, 624, 310, 44);
-            info.Click += (s, e) => InfoRequested?.Invoke(this, EventArgs.Empty);
-            Controls.Add(info);
 
             SelectLevel(level);
             SelectColor(color);
