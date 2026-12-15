@@ -21,3 +21,5 @@
 В `Core/Powertrain.cs` интерфейсы `ICombustionEngine` и `IElectricMotor` наследуют `IPowertrain`. Интерфейс `IHybridPowertrain` наследует их оба и явно реализует `DriveForce` и `Consume`, разрешая конфликт ромбовидного наследования. Гибрид складывает тягу двигателей и распределяет расход по их вкладу.
 
 `TurboCombustionEngine` наследует `CombustionEngine`, а его данные `TurboCombustionSpec` наследуют `CombustionSpec`. Давление и обороты турбины влияют на мощность и цену. Турбодвигатель работает отдельно и как компонент гибрида.
+
+Трасса «Сочи Автодром» перенесена в игровой масштаб (около 1,05 км). Источник геометрии — [F1 Circuits GeoJSON, конфигурация Сочи 2014](https://github.com/bacinger/f1-circuits/blob/master/circuits/ru-2014.geojson).

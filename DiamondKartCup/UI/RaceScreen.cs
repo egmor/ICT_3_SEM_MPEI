@@ -38,6 +38,9 @@ namespace DiamondKartCup.UI
             clock = Theme.Lbl("0.00 с", 17, Theme.Fg);
             clock.Bounds = new Rectangle(930, 92, 230, 50);
             Controls.Add(clock);
+            var trackName = Theme.Lbl(Track.Name, 13, Theme.Muted, FontStyle.Bold);
+            trackName.Bounds = new Rectangle(930, 284, 230, 42);
+            Controls.Add(trackName);
 
             AddLegend("Вы", session.PlayerColor, 174);
             AddLegend("Соперник", session.OpponentColor, 224);

@@ -32,11 +32,11 @@ namespace DiamondKartCup.Core
     public sealed class Pilot
     {
         public string Name { get; }
-        public double Skill { get; }              // доля от предельной скорости в поворотах
+        public int Skill { get; }                 // процент от предельной скорости в поворотах
         public double WeightKg { get; }
         public int Salary { get; }
 
-        public Pilot(string name, double skill, double weightKg, int salary)
+        public Pilot(string name, int skill, double weightKg, int salary)
         {
             Name = name;
             Skill = skill;
@@ -48,12 +48,12 @@ namespace DiamondKartCup.Core
         public const int MaxSkillPercent = 99;
         public const int MinWeightKg = 55;
         public const int MaxWeightKg = 90;
-        public static int MinimumSalary => SalaryFor(MinSkillPercent / 100.0, MaxWeightKg);
+        public static int MinimumSalary => SalaryFor(MinSkillPercent, MaxWeightKg);
 
-        public static int SalaryFor(double skill, double weightKg)
+        public static int SalaryFor(int skill, double weightKg)
         {
-            double baseSalary = 5000 + (Math.Min(skill, 0.90) - 0.50) * 17500;
-            double experience = Math.Max(0, skill - 0.90) * 1500000;
+            double baseSalary = 5000 + (Math.Min(skill, 90) - MinSkillPercent) * 175;
+            double experience = Math.Max(0, skill - 90) * 15000;
             return (int)Math.Round((baseSalary + experience + (MaxWeightKg - weightKg) * 1800) / 1000) * 1000;
         }
     }
@@ -62,13 +62,13 @@ namespace DiamondKartCup.Core
     {
         public static readonly IReadOnlyList<Pilot> All = new List<Pilot>
         {
-            new Pilot("Артём Громов",   0.985, 72, 190000),
-            new Pilot("Елена Вихрева",  0.970, 56, 150000),
-            new Pilot("Максим Дорин",   0.955, 68, 105000),
-            new Pilot("Кирилл Стрелец", 0.940, 74,  70000),
-            new Pilot("Ольга Шторм",    0.925, 60,  52000),
-            new Pilot("Денис Новик",    0.900, 80,  30000),
-            new Pilot("Илья Соколов", Pilot.MinSkillPercent / 100.0, Pilot.MaxWeightKg, Pilot.MinimumSalary),
+            new Pilot("Артём Громов",   99, 72, 190000),
+            new Pilot("Елена Вихрева",  97, 56, 150000),
+            new Pilot("Максим Дорин",   96, 68, 105000),
+            new Pilot("Кирилл Стрелец", 94, 74,  70000),
+            new Pilot("Ольга Шторм",    80, 60,  52000),
+            new Pilot("Денис Новик",    75, 80,  30000),
+            new Pilot("Илья Соколов", Pilot.MinSkillPercent, Pilot.MaxWeightKg, Pilot.MinimumSalary),
         };
     }
 

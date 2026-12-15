@@ -67,10 +67,10 @@ namespace DiamondKartCup.UI
             var turbo = new CheckBox
             {
                 Text = "Установить турбонаддув (4 такта)", ForeColor = Theme.Fg, Font = Theme.F(11),
-                Bounds = new Rectangle(24, editor.rowY, 592, 60)
+                Bounds = new Rectangle(24, editor.rowY, 592, 32)
             };
             editor.Controls.Add(turbo);
-            editor.rowY += 40;
+            editor.rowY += turbo.Height + 12;
             var pressure = editor.Field("Давление наддува, бар (0,1–2)", "1", 4, true, true, () => 1);
             var turbineRpm = editor.Field("Обороты турбины (40 000–220 000)", "120000", 6, true);
             pressure.Enabled = turbineRpm.Enabled = false;
@@ -117,12 +117,16 @@ namespace DiamondKartCup.UI
             chemistry.SelectedIndex = (int)BatteryChemistry.LiIonNmc;
             editor.Controls.Add(chemistry);
 
+            string Formula(BatteryChemistry type) =>
+                $"P ≤ {Limits.MaxCRate(type):g} × ёмкость";
             var hint = Theme.Lbl(
-                "Свинцово-кислотная   ·   Самая дешёвая, но тяжёлая и с низким током разряда.\r\n\r\n" +
-                "LiFePO₄   ·   Средняя цена и масса, самый большой процент доступной ёмкости. Меньше отдаваемой мощности, чем у NMC.\r\n\r\n" +
-                "Литий-ионная NMC   ·   Самая лёгкая и выдерживает наибольший ток. Самая дорогая.",
+                "Для всех батарей: 3–30 кВт, 0,5–5 кВт·ч.\r\n" +
+                "В формулах мощность P в кВт, ёмкость в кВт·ч.\r\n\r\n" +
+                "Свинцово-кислотная   ·   Самая дешёвая, но тяжёлая и с низким током разряда. " + Formula(BatteryChemistry.LeadAcid) + ".\r\n\r\n" +
+                "LiFePO₄   ·   Средняя цена и масса, самый большой процент доступной ёмкости. Меньше отдаваемой мощности, чем у NMC. " + Formula(BatteryChemistry.LiFePO4) + ".\r\n\r\n" +
+                "Литий-ионная NMC   ·   Самая лёгкая и выдерживает наибольший ток. Самая дорогая. " + Formula(BatteryChemistry.LiIonNmc) + ".",
                 11, Theme.Muted, align: ContentAlignment.TopLeft);
-            hint.Bounds = new Rectangle(24, editor.rowY + 56, 592, 208);
+            hint.Bounds = new Rectangle(24, editor.rowY + 56, 592, 238);
             editor.Controls.Add(hint);
 
             return editor.Edit(owner, () =>
@@ -135,7 +139,8 @@ namespace DiamondKartCup.UI
                     Chemistry = (BatteryChemistry)chemistry.SelectedIndex
                 };
                 if (spec.PowerKw > spec.CapacityKwh * Limits.MaxCRate(spec.Chemistry) + 1e-9)
-                    throw new FormatException("Для этой мощности увеличьте ёмкость батареи или смените её тип.");
+                    throw new FormatException($"Для этой батареи при ёмкости {spec.CapacityKwh:g} кВт·ч " +
+                        $"допустимо до {Math.Min(Limits.MaxMotorKw, spec.CapacityKwh * Limits.MaxCRate(spec.Chemistry)):g} кВт.");
                 return new CatalogEntry<ElectricSpec>(title, spec, true);
             });
         }
@@ -144,7 +149,7 @@ namespace DiamondKartCup.UI
         {
             using var editor = new PartEditor("Создать пилота");
             var name = editor.Field("Имя пилота", "Мой пилот", 28);
-            var skill = editor.Field("Мастерство (50–99)", "95", 5, true, true);
+            var skill = editor.Field("Мастерство (50–99)", "95", 2, true);
             var weight = editor.Field("Вес, кг (55–90)", "65", 5, true, true);
             var hint = Theme.Lbl("Мастерство влияет на повороты, а меньший вес улучшает разгон.\r\nОба параметра влияют на гонорар.", 10, Theme.Muted);
             hint.Bounds = new Rectangle(24, editor.rowY, 592, 60);
@@ -153,7 +158,7 @@ namespace DiamondKartCup.UI
             return editor.Edit(owner, () =>
             {
                 string title = ReadName(name);
-                double driving = Read(skill, Pilot.MinSkillPercent, Pilot.MaxSkillPercent) / 100;
+                int driving = (int)Read(skill, Pilot.MinSkillPercent, Pilot.MaxSkillPercent);
                 double mass = Read(weight, Pilot.MinWeightKg, Pilot.MaxWeightKg);
                 return new CatalogEntry<Pilot>(title, new Pilot(title, driving, mass, Pilot.SalaryFor(driving, mass)), true);
             });

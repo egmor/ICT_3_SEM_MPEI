@@ -72,19 +72,19 @@ namespace DiamondKartCup.UI
         private void ShowHome()
         {
             OpenPage("ГАРАЖ", true);
-            AddButton(page, "ДВС", 20, 36, 390, 96, Theme.Card, ShowEngines, 20);
-            AddButton(page, "Электродвигатель", 470, 36, 390, 96, Theme.Card, ShowMotors, 20);
+            AddButton(page, "ДВС", 140, 36, 390, 96, Color.FromArgb(249, 201, 62), ShowEngines, 20, Theme.Bg);
+            AddButton(page, "Электродвигатель", 590, 36, 390, 96, Color.FromArgb(114, 204, 248), ShowMotors, 20, Theme.Bg);
             page.Paint += (sender, e) =>
             {
                 e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using var pen = new Pen(Theme.Accent, 4)
+                using var pen = new Pen(Theme.Muted, 7)
                 {
                     EndCap = System.Drawing.Drawing2D.LineCap.ArrowAnchor
                 };
-                e.Graphics.DrawLine(pen, 215, 145, 360, 222);
-                e.Graphics.DrawLine(pen, 665, 145, 520, 222);
+                e.Graphics.DrawLine(pen, 335, 145, 480, 216);
+                e.Graphics.DrawLine(pen, 785, 145, 640, 216);
             };
-            AddButton(page, "Гибрид", 245, 232, 390, 96, Theme.Card, ShowHybrid, 20);
+            AddButton(page, "Гибрид", 365, 232, 390, 96, Color.FromArgb(106, 218, 152), ShowHybrid, 20, Theme.Bg);
             var prep = AddButton(page, "Подготовка к гонке", 680, 432, 420, 66, Theme.Accent, ShowPreparation, 17);
             prep.Enabled = CanPrepare;
             string budget = CanPrepare
@@ -276,7 +276,7 @@ namespace DiamondKartCup.UI
             {
                 var candidate = (CatalogEntry<Pilot>)list.SelectedItem;
                 details.ForeColor = candidate.CreatedByPlayer ? Theme.Gold : Theme.Fg;
-                details.Text = $"{candidate.Name}\r\nМастерство   {candidate.Value.Skill * 100:0.##} из 99   ·   " +
+                details.Text = $"{candidate.Name}\r\nМастерство   {candidate.Value.Skill} из 99   ·   " +
                     $"{candidate.Value.WeightKg:g} кг\r\nГонорар   {Theme.Money(candidate.Value.Salary)}";
                 var cfg = BuildConfig(candidate.Value);
                 double seconds = RaceSimulator.Run(cfg, session.Track).TotalTime;
@@ -337,9 +337,9 @@ namespace DiamondKartCup.UI
         }
 
         private static Button AddButton(Control parent, string text, int x, int y, int width, int height,
-            Color color, Action click = null, float size = 13)
+            Color color, Action click = null, float size = 13, Color? foreground = null)
         {
-            var button = Theme.Btn(text, color, Theme.Fg, size);
+            var button = Theme.Btn(text, color, foreground ?? Theme.Fg, size);
             button.Bounds = new Rectangle(x, y, width, height);
             if (click != null) button.Click += (s, e) => click();
             parent.Controls.Add(button);

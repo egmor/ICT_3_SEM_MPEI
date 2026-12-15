@@ -2,18 +2,22 @@ namespace DiamondKartCup.Core
 {
     public static class OpponentAi
     {
-        public static KartConfig Build(Difficulty difficulty)
+        public static KartConfig Build(Difficulty difficulty, bool alternate)
         {
             switch (difficulty)
             {
                 case Difficulty.Rookie:
-                    return Kart(100, 7000, 9, 5, PilotPool.All[5]);
+                    return alternate ? Kart(110, 7500, 9, 5, PilotPool.All[5])
+                        : Kart(100, 7000, 9, 5, PilotPool.All[4]);
                 case Difficulty.Amateur:
-                    return Kart(120, 9000, 10, 8, PilotPool.All[4]);
+                    return alternate ? Kart(115, 8500, 9, 7, PilotPool.All[3])
+                        : Kart(145, 9500, 10, 10, PilotPool.All[4]);
                 case Difficulty.Pro:
-                    return Kart(180, 11000, 11, 18, PilotPool.All[2]);
+                    return alternate ? Kart(200, 11000, 11, 18, PilotPool.All[3])
+                        : Kart(180, 11000, 11, 18, PilotPool.All[2]);
                 default:
-                    return Kart(220, 12000, 11, 15, PilotPool.All[1]);
+                    return alternate ? Kart(230, 12000, 11, 14, PilotPool.All[2])
+                        : Kart(220, 12000, 11, 13, PilotPool.All[1]);
             }
         }
 

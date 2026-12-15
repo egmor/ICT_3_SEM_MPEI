@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 using DiamondKartCup.Core;
@@ -56,7 +57,7 @@ namespace DiamondKartCup.UI
                 PlayerColor = color,
                 OpponentColor = ColorUtil.Opposite(color),
                 Track = track,
-                OpponentConfig = OpponentAi.Build(level)
+                OpponentConfig = OpponentAi.Build(level, Random.Shared.Next(2) == 1)
             };
 
             var garage = new GarageScreen(session, workshop);
