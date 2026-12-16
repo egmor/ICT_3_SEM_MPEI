@@ -1345,7 +1345,10 @@ namespace DiamondKartCup.UI
             AddPlaybackControls();
 
             reactions = Theme.Lbl("", 10, Theme.Muted);
-            Theme.Place(this, reactions, new Rectangle(930, 626, 230, 72));
+            Theme.Place(this, reactions, new Rectangle(930, 626, 230, 54));
+            var retire = Theme.Btn("Сойти с дистанции", Theme.Card, Theme.Fg, 11);
+            retire.Click += (s, e) => FinishDisqualified(RacePenalty.Retired);
+            Theme.Place(this, retire, new Rectangle(930, 688, 230, 40));
             timer.Interval = 16;
             timer.Tick += OnTick;
         }
@@ -1414,9 +1417,9 @@ namespace DiamondKartCup.UI
                 ? signal + unchecked(keyTick - signalTick) / 1000.0
                 : now;
             start.Press(pressedAt);
-            if (start.Penalty != StartPenalty.None)
+            if (start.Penalty != RacePenalty.None)
             {
-                FinishDisqualified();
+                FinishDisqualified(start.Penalty);
                 return;
             }
 
@@ -1432,9 +1435,9 @@ namespace DiamondKartCup.UI
         {
             double now = watch.Elapsed.TotalSeconds;
             start.Update(now, ShowStartSignal);
-            if (start.Penalty != StartPenalty.None)
+            if (start.Penalty != RacePenalty.None)
             {
-                FinishDisqualified();
+                FinishDisqualified(start.Penalty);
                 return;
             }
             UpdateRace(Math.Max(now, start.SignalTime.GetValueOrDefault()));
@@ -1469,14 +1472,16 @@ namespace DiamondKartCup.UI
                 Finish(new RaceResult(player.TotalTime, opponent.TotalTime, start.ReactionTime, opponentReaction));
         }
 
-        private void FinishDisqualified()
+        private void FinishDisqualified(RacePenalty penalty)
         {
             double? rivalReaction = start.SignalTime.HasValue ? opponentReaction : null;
-            Finish(new RaceResult(null, null, null, rivalReaction, start.Penalty));
+            Finish(new RaceResult(null, null, start.ReactionTime, rivalReaction, penalty));
         }
 
         private void Finish(RaceResult result)
         {
+            if (!watch.IsRunning) return;
+
             timer.Stop();
             watch.Stop();
             Finished?.Invoke(result);
@@ -1576,7 +1581,7 @@ namespace DiamondKartCup.UI
         public ResultScreen(GameSession session, RaceResult race, IReadOnlyList<Achievement> earned)
         {
             BackColor = Theme.Bg;
-            bool disqualified = race.Penalty != StartPenalty.None;
+            bool disqualified = race.Penalty != RacePenalty.None;
             bool won = race.Won;
             int playerCost = session.PlayerConfig.TotalCost;
             int opponentCost = session.OpponentConfig.TotalCost;
@@ -1588,8 +1593,9 @@ namespace DiamondKartCup.UI
 
             string raceSummary = race.Penalty switch
             {
-                StartPenalty.FalseStart => "Фальстарт — пробел нажат до выключения огней",
-                StartPenalty.MissedStart => "Пропущен старт — прошло больше 1 секунды",
+                RacePenalty.FalseStart => "Фальстарт — пробел нажат до выключения огней",
+                RacePenalty.MissedStart => "Пропущен старт — прошло больше 1 секунды",
+                RacePenalty.Retired => "Вы сошли с дистанции",
                 _ => $"Разница   {Theme.Num(Math.Abs(race.PlayerTime.Value - race.OpponentTime.Value), 2)} с"
             };
             var gap = Theme.Lbl(raceSummary, 15, Theme.Muted, align: ContentAlignment.MiddleCenter);

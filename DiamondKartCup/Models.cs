@@ -719,7 +719,7 @@ namespace DiamondKartCup.Core
         }
     }
 
-    internal enum StartPenalty { None, FalseStart, MissedStart }
+    internal enum RacePenalty { None, FalseStart, MissedStart, Retired }
 
     internal sealed class RaceStart
     {
@@ -730,7 +730,7 @@ namespace DiamondKartCup.Core
 
         public double? SignalTime { get; private set; }
         public double? ReactionTime { get; private set; }
-        public StartPenalty Penalty { get; private set; }
+        public RacePenalty Penalty { get; private set; }
 
         public RaceStart(double holdSeconds) => lightsOutAt = LightCount * LightInterval + holdSeconds;
 
@@ -741,22 +741,22 @@ namespace DiamondKartCup.Core
 
         public void Update(double elapsed, Func<double> showSignal = null)
         {
-            if (Penalty != StartPenalty.None || ReactionTime.HasValue) return;
+            if (Penalty != RacePenalty.None || ReactionTime.HasValue) return;
 
             if (!SignalTime.HasValue && elapsed >= lightsOutAt)
                 SignalTime = showSignal?.Invoke() ?? elapsed;
             if (SignalTime.HasValue && elapsed > SignalTime.Value + ReactionLimitSeconds)
-                Penalty = StartPenalty.MissedStart;
+                Penalty = RacePenalty.MissedStart;
         }
 
         public void Press(double elapsed)
         {
-            if (Penalty != StartPenalty.None || ReactionTime.HasValue) return;
+            if (Penalty != RacePenalty.None || ReactionTime.HasValue) return;
 
             if (!SignalTime.HasValue || elapsed < SignalTime.Value)
-                Penalty = StartPenalty.FalseStart;
+                Penalty = RacePenalty.FalseStart;
             else if (elapsed > SignalTime.Value + ReactionLimitSeconds)
-                Penalty = StartPenalty.MissedStart;
+                Penalty = RacePenalty.MissedStart;
             else
                 ReactionTime = elapsed - SignalTime.Value;
         }
@@ -768,11 +768,11 @@ namespace DiamondKartCup.Core
         public double? OpponentTime { get; }
         public double? PlayerReaction { get; }
         public double? OpponentReaction { get; }
-        public StartPenalty Penalty { get; }
-        public bool Won => Penalty == StartPenalty.None && PlayerTime <= OpponentTime;
+        public RacePenalty Penalty { get; }
+        public bool Won => Penalty == RacePenalty.None && PlayerTime <= OpponentTime;
 
         public RaceResult(double? playerTime, double? opponentTime, double? playerReaction,
-            double? opponentReaction, StartPenalty penalty = StartPenalty.None)
+            double? opponentReaction, RacePenalty penalty = RacePenalty.None)
         {
             PlayerTime = playerTime;
             OpponentTime = opponentTime;
@@ -1142,7 +1142,7 @@ namespace DiamondKartCup.Core
 
         public IReadOnlyList<Achievement> RecordRace(Difficulty? difficulty, RaceResult race, KartConfig player, KartConfig opponent)
         {
-            if (race.Penalty != StartPenalty.None || !race.PlayerTime.HasValue)
+            if (race.Penalty != RacePenalty.None || !race.PlayerTime.HasValue)
                 return Array.Empty<Achievement>();
 
             var earned = new List<Achievement>();
