@@ -37,16 +37,6 @@ namespace DiamondKartCup.Core
 
         public static HybridPowertrain operator +(CombustionSpec engine, ElectricSpec motor) =>
             new HybridPowertrain(engine, motor);
-
-        public static CombustionSpec operator ++(CombustionSpec engine) => ChangeRpm(engine, 500);
-        public static CombustionSpec operator --(CombustionSpec engine) => ChangeRpm(engine, -500);
-
-        private static CombustionSpec ChangeRpm(CombustionSpec engine, int delta)
-        {
-            var copy = engine.Copy();
-            copy.MaxRpm = Math.Clamp(copy.MaxRpm + delta, Limits.MinRpm, Limits.MaxRpmFor(copy.Stroke, copy.DisplacementCc));
-            return copy;
-        }
     }
 
     public sealed class TurboCombustionSpec : CombustionSpec
@@ -79,20 +69,6 @@ namespace DiamondKartCup.Core
             CapacityKwh = other.CapacityKwh;
             Chemistry = other.Chemistry;
         }
-
-        public static ElectricSpec operator ++(ElectricSpec motor) => ChangePower(motor, 1);
-        public static ElectricSpec operator --(ElectricSpec motor) => ChangePower(motor, -1);
-
-        private static ElectricSpec ChangePower(ElectricSpec motor, int delta)
-        {
-            double limit = Math.Min(Limits.MaxMotorKw, motor.CapacityKwh * Limits.MaxCRate(motor.Chemistry));
-            if (limit < Limits.MinMotorKw)
-                throw new FormatException("Увеличьте ёмкость батареи: она не поддерживает даже минимальную мощность 3 кВт.");
-
-            // В редакторе допустимы два знака после запятой.
-            double max = Math.Floor((limit + 1e-9) * 100) / 100;
-            return new ElectricSpec(motor) { PowerKw = Math.Clamp(motor.PowerKw + delta, Limits.MinMotorKw, max) };
-        }
     }
 
     public sealed class Pilot
@@ -116,13 +92,6 @@ namespace DiamondKartCup.Core
 
         public Pilot(Pilot other)
             : this(other.Name, other.Skill, other.WeightKg, other.LaunchSkill, other.BrakingSkill) { }
-
-        public static Pilot operator ++(Pilot pilot) => ChangeSkill(pilot, 1);
-        public static Pilot operator --(Pilot pilot) => ChangeSkill(pilot, -1);
-
-        private static Pilot ChangeSkill(Pilot pilot, int delta) => new Pilot(pilot.Name,
-            Math.Clamp(pilot.Skill + delta, MinSkillPercent, MaxSkillPercent),
-            pilot.WeightKg, pilot.LaunchSkill, pilot.BrakingSkill);
 
         public const int MinSkillPercent = 50;
         public const int MaxSkillPercent = 99;
@@ -184,6 +153,20 @@ namespace DiamondKartCup.Core
         // Допустимый ток разряда батареи (в «С»): мощность не может превышать ёмкость * C.
         public static double MaxCRate(BatteryChemistry c) =>
             c == BatteryChemistry.LeadAcid ? 5.0 : (c == BatteryChemistry.LiFePO4 ? 12.0 : 20.0);
+
+        public static double MaxPowerFor(BatteryChemistry chemistry, double capacity) =>
+            Math.Min(MaxMotorKw, Math.Floor((capacity * MaxCRate(chemistry) + 1e-9) * 100) / 100);
+    }
+
+    internal sealed class AdjustableParameter(double value, double min, double max, double step)
+    {
+        public double Value { get; } = value;
+
+        public static AdjustableParameter operator ++(AdjustableParameter parameter) => parameter.Move(1);
+        public static AdjustableParameter operator --(AdjustableParameter parameter) => parameter.Move(-1);
+
+        private AdjustableParameter Move(int direction) =>
+            new AdjustableParameter(Math.Clamp(Math.Round(Value + direction * step, 2), min, max), min, max, step);
     }
 
     public static class EngineModel
@@ -961,7 +944,7 @@ namespace DiamondKartCup.Core
                 "При переходе на 2 такта", "При переходе на 4 такта",
                 Engine(_ => { }), Engine(engine => engine.Stroke = EngineStroke.TwoStroke)),
             PartParameter.Displacement => BothDirections(delta => Engine(engine => engine.DisplacementCc += 25 * delta)),
-            PartParameter.EngineRpm => BothDirections(RpmExample),
+            PartParameter.EngineRpm => BothDirections(delta => Engine(engine => engine.MaxRpm += 500 * delta)),
             PartParameter.Compression => BothDirections(delta => Engine(engine => engine.CompressionRatio += 0.5 * delta)),
             PartParameter.FuelTank => BothDirections(delta => Engine(engine => engine.TankLiters += 0.5 * delta)),
             PartParameter.Turbo => OppositeDirections("При включении", "При выключении", Engine(_ => { }), Turbo(_ => { })),
@@ -1000,14 +983,6 @@ namespace DiamondKartCup.Core
                 new Comparison("При переходе с LiFePO₄ на NMC", baseline,
                     Electric(motor => motor.Chemistry = BatteryChemistry.LiIonNmc))
             };
-        }
-
-        private static SetupEstimate RpmExample(int direction)
-        {
-            var engine = new CombustionSpec(EngineStroke.FourStroke, 225, 9500, 10, 2);
-            if (direction < 0) engine--;
-            if (direction > 0) engine++;
-            return WithEngine(engine);
         }
 
         private static CombustionSpec ReferenceEngine(CombustionSpec engine)
