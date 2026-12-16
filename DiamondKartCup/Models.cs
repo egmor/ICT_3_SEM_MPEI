@@ -70,6 +70,29 @@ namespace DiamondKartCup.Core
         public double PowerKw { get; set; } = 12.0;
         public double CapacityKwh { get; set; } = 1.2;
         public BatteryChemistry Chemistry { get; set; } = BatteryChemistry.LiFePO4;
+
+        public ElectricSpec() { }
+
+        public ElectricSpec(ElectricSpec other)
+        {
+            PowerKw = other.PowerKw;
+            CapacityKwh = other.CapacityKwh;
+            Chemistry = other.Chemistry;
+        }
+
+        public static ElectricSpec operator ++(ElectricSpec motor) => ChangePower(motor, 1);
+        public static ElectricSpec operator --(ElectricSpec motor) => ChangePower(motor, -1);
+
+        private static ElectricSpec ChangePower(ElectricSpec motor, int delta)
+        {
+            double limit = Math.Min(Limits.MaxMotorKw, motor.CapacityKwh * Limits.MaxCRate(motor.Chemistry));
+            if (limit < Limits.MinMotorKw)
+                throw new FormatException("Увеличьте ёмкость батареи: она не поддерживает даже минимальную мощность 3 кВт.");
+
+            // В редакторе допустимы два знака после запятой.
+            double max = Math.Floor((limit + 1e-9) * 100) / 100;
+            return new ElectricSpec(motor) { PowerKw = Math.Clamp(motor.PowerKw + delta, Limits.MinMotorKw, max) };
+        }
     }
 
     public sealed class Pilot
@@ -90,6 +113,16 @@ namespace DiamondKartCup.Core
             LaunchSkill = launchSkill;
             BrakingSkill = brakingSkill;
         }
+
+        public Pilot(Pilot other)
+            : this(other.Name, other.Skill, other.WeightKg, other.LaunchSkill, other.BrakingSkill) { }
+
+        public static Pilot operator ++(Pilot pilot) => ChangeSkill(pilot, 1);
+        public static Pilot operator --(Pilot pilot) => ChangeSkill(pilot, -1);
+
+        private static Pilot ChangeSkill(Pilot pilot, int delta) => new Pilot(pilot.Name,
+            Math.Clamp(pilot.Skill + delta, MinSkillPercent, MaxSkillPercent),
+            pilot.WeightKg, pilot.LaunchSkill, pilot.BrakingSkill);
 
         public const int MinSkillPercent = 50;
         public const int MaxSkillPercent = 99;

@@ -564,7 +564,7 @@ namespace DiamondKartCup.UI
                 useEngine = true;
                 useMotor = false;
                 UpdateSummary();
-            }, () => PartEditor.CreateEngine(FindForm()), "Создать ДВС", "Установить ДВС");
+            }, source => PartEditor.CreateEngine(FindForm(), source), "Создать ДВС", "Установить ДВС");
         }
 
         private void ShowMotors()
@@ -576,12 +576,12 @@ namespace DiamondKartCup.UI
                 useEngine = false;
                 useMotor = true;
                 UpdateSummary();
-            }, () => PartEditor.CreateMotor(FindForm()), "Создать электродвигатель", "Установить электродвигатель");
+            }, source => PartEditor.CreateMotor(FindForm(), source), "Создать электродвигатель", "Установить электродвигатель");
         }
 
         private void ShowCatalog<T>(List<CatalogEntry<T>> entries, CatalogEntry<T> selected,
-            Func<T, string> describe, Func<T, int> price, Action<CatalogEntry<T>> install, Func<CatalogEntry<T>> create,
-            string createText, string installText)
+            Func<T, string> describe, Func<T, int> price, Action<CatalogEntry<T>> install, Func<T, CatalogEntry<T>> edit,
+            string createText, string installText) where T : class
         {
             var list = CatalogList(entries, selected, price);
             var details = Theme.AddLabel(page, "", 462, 16, 630, 288, 15, Theme.Fg, align: ContentAlignment.TopLeft, ellipsis: true);
@@ -595,7 +595,7 @@ namespace DiamondKartCup.UI
             }
             list.SelectedIndexChanged += (s, e) => RefreshDetails();
             RefreshDetails();
-            AddButton(page, createText, 0, 456, 420, 55, Theme.Card, () => AddCreated(entries, list, create));
+            AddCreationButtons(entries, list, createText, edit);
             AddButton(page, installText, 462, 456, 630, 55, Theme.Accent, () =>
             {
                 install((CatalogEntry<T>)list.SelectedItem);
@@ -630,9 +630,17 @@ namespace DiamondKartCup.UI
             return list;
         }
 
-        private static void AddCreated<T>(List<CatalogEntry<T>> entries, ListBox list, Func<CatalogEntry<T>> create)
+        private void AddCreationButtons<T>(List<CatalogEntry<T>> entries, ListBox list, string createText,
+            Func<T, CatalogEntry<T>> edit) where T : class
         {
-            var entry = create();
+            AddButton(page, createText, 0, 456, 235, 55, Theme.Card,
+                () => AddCreated(entries, list, edit(null)), size: 11);
+            AddButton(page, "Взять за основу", 245, 456, 175, 55, Theme.Card,
+                () => AddCreated(entries, list, edit(((CatalogEntry<T>)list.SelectedItem).Value)), size: 11);
+        }
+
+        private static void AddCreated<T>(List<CatalogEntry<T>> entries, ListBox list, CatalogEntry<T> entry)
+        {
             if (entry == null) return;
             entries.Add(entry);
             list.Items.Add(entry);
@@ -769,8 +777,7 @@ namespace DiamondKartCup.UI
                 RefreshPreparation();
             };
             list.SelectedIndexChanged += (s, e) => RefreshPreparation();
-            AddButton(page, "Создать пилота", 0, 456, 420, 55, Theme.Card,
-                () => AddCreated(workshop.Pilots, list, () => PartEditor.CreatePilot(FindForm())));
+            AddCreationButtons(workshop.Pilots, list, "Создать пилота", source => PartEditor.CreatePilot(FindForm(), source));
             RefreshPreparation();
         }
 
@@ -855,15 +862,26 @@ namespace DiamondKartCup.UI
             AcceptButton = save;
         }
 
-        public static CatalogEntry<CombustionSpec> CreateEngine(IWin32Window owner)
+        public static CatalogEntry<CombustionSpec> CreateEngine(IWin32Window owner, CombustionSpec source = null)
         {
             using var editor = new PartEditor("Создать ДВС");
+            var draft = source?.Copy() ?? new CombustionSpec(EngineStroke.FourStroke, 250, 9500, 10, 1);
+            var turboDraft = draft as TurboCombustionSpec;
             var name = editor.Field("Название", "Мой ДВС", 28);
-            var stroke = editor.Field("Число тактов (2 или 4)", "4", 1, true);
+            var stroke = editor.Field("Число тактов (2 или 4)", draft.Stroke == EngineStroke.TwoStroke ? "2" : "4", 1, true);
             const string volumeCaption = "Объём, см³";
             const string rpmCaption = "Обороты, об/мин";
-            var displacement = editor.Field(volumeCaption, "250", 3, true, out var volumeLabel);
-            var rpm = editor.Field(rpmCaption, "9500", 5, true, out var rpmLabel);
+            var displacement = editor.Field(volumeCaption, FieldValue(draft.DisplacementCc), 3, true, out var volumeLabel);
+            var rpm = editor.Field(rpmCaption, FieldValue(draft.MaxRpm), 5, true, out var rpmLabel);
+
+            EngineStroke ReadCycle() => stroke.Text switch
+            {
+                "2" => EngineStroke.TwoStroke,
+                "4" => EngineStroke.FourStroke,
+                _ => throw new FormatException("Введите 2 или 4 такта.")
+            };
+
+            int ReadVolume(EngineStroke cycle) => (int)Read(displacement, Limits.MinDisplacement(cycle), Limits.MaxDisplacement(cycle));
 
             void ShowEngineLimits()
             {
@@ -892,18 +910,18 @@ namespace DiamondKartCup.UI
             stroke.TextChanged += (s, e) => ShowEngineLimits();
             displacement.TextChanged += (s, e) => ShowEngineLimits();
             ShowEngineLimits();
-            var compression = editor.Field("Степень сжатия", "10", 5, true, true, 2);
-            var tank = editor.Field("Объём бака, л", "1", 4, true, true, 1);
+            var compression = editor.Field("Степень сжатия", FieldValue(draft.CompressionRatio), 5, true, true, 2);
+            var tank = editor.Field("Объём бака, л", FieldValue(draft.TankLiters), 4, true, true, 1);
             var turbo = new CheckBox
             {
                 Text = "Установить турбонаддув (4 такта)", ForeColor = Theme.Fg, Font = Theme.F(11),
-                Bounds = new Rectangle(24, editor.rowY, 306, 32)
+                Bounds = new Rectangle(24, editor.rowY, 306, 32), Checked = turboDraft != null
             };
             editor.Controls.Add(turbo);
             editor.rowY += turbo.Height + 12;
-            var pressure = editor.Field("Давление наддува, бар (0,1–2)", "1", 4, true, true, 1);
-            var turbineRpm = editor.Field("Обороты турбины (40 000–220 000)", "120000", 6, true);
-            pressure.Enabled = turbineRpm.Enabled = false;
+            var pressure = editor.Field("Давление наддува, бар (0,1–2)", FieldValue(turboDraft?.BoostBar ?? 1), 4, true, true, 1);
+            var turbineRpm = editor.Field("Обороты турбины (40 000–220 000)", FieldValue(turboDraft?.TurbineRpm ?? 120000), 6, true);
+            pressure.Enabled = turbineRpm.Enabled = turbo.Checked;
             turbo.CheckedChanged += (s, e) => pressure.Enabled = turbineRpm.Enabled = turbo.Checked;
 
             editor.AddHelp(stroke, "Число тактов", PartParameter.Stroke);
@@ -915,15 +933,23 @@ namespace DiamondKartCup.UI
             editor.AddHelp(pressure, "Давление наддува", PartParameter.BoostPressure);
             editor.AddHelp(turbineRpm, "Обороты турбины", PartParameter.TurbineRpm);
 
+            editor.AddStepButtons(rpm, "500 об/мин", increase =>
+            {
+                var cycle = ReadCycle();
+                var engine = new CombustionSpec(cycle, ReadVolume(cycle), (int)Read(rpm, 0, 99999),
+                    draft.CompressionRatio, draft.TankLiters);
+                if (increase) ++engine;
+                else --engine;
+                return engine.MaxRpm;
+            });
+
             return editor.Edit(owner, () =>
             {
                 var title = ReadName(name);
-                int strokeCount = (int)Read(stroke, 2, 4);
-                if (strokeCount == 3) throw new FormatException("Введите 2 или 4 такта.");
-                var cycle = strokeCount == 2 ? EngineStroke.TwoStroke : EngineStroke.FourStroke;
+                var cycle = ReadCycle();
                 if (turbo.Checked && !Limits.TurboAllowed(cycle))
                     throw new FormatException("Для турбонаддува введите 4 такта.");
-                int cc = (int)Read(displacement, Limits.MinDisplacement(cycle), Limits.MaxDisplacement(cycle));
+                int cc = ReadVolume(cycle);
 
                 CombustionSpec spec = turbo.Checked
                     ? new TurboCombustionSpec
@@ -941,18 +967,21 @@ namespace DiamondKartCup.UI
             });
         }
 
-        public static CatalogEntry<ElectricSpec> CreateMotor(IWin32Window owner)
+        public static CatalogEntry<ElectricSpec> CreateMotor(IWin32Window owner, ElectricSpec source = null)
         {
             using var editor = new PartEditor("Создать электродвигатель");
+            var draft = source == null
+                ? new ElectricSpec { PowerKw = 15, CapacityKwh = 1, Chemistry = BatteryChemistry.LiIonNmc }
+                : new ElectricSpec(source);
             var name = editor.Field("Название", "Мой электродвигатель", 28);
-            var power = editor.Field("Мощность, кВт (3–30)", "15", 5, true, true);
-            var battery = editor.Field("Ёмкость, кВт·ч (0,5–5)", "1", 5, true, true);
+            var power = editor.Field("Мощность, кВт (3–30)", FieldValue(draft.PowerKw), 5, true, true);
+            var battery = editor.Field("Ёмкость, кВт·ч (0,5–5)", FieldValue(draft.CapacityKwh), 5, true, true);
             var chemistryLabel = Theme.Lbl("Тип батареи", 11);
             Theme.Place(editor, chemistryLabel, new Rectangle(24, editor.rowY, 306, 34));
             var chemistry = Theme.Combo("Свинцово-кислотная", "LiFePO₄", "Литий-ионная NMC");
             chemistry.AccessibleName = "Тип батареи";
             chemistry.Bounds = new Rectangle(370, editor.rowY + 4, 246, 34);
-            chemistry.SelectedIndex = (int)BatteryChemistry.LiIonNmc;
+            chemistry.SelectedIndex = (int)draft.Chemistry;
             editor.Controls.Add(chemistry);
 
             string Formula(BatteryChemistry type) =>
@@ -970,15 +999,25 @@ namespace DiamondKartCup.UI
             editor.AddHelp(battery, "Ёмкость батареи", PartParameter.BatteryCapacity);
             editor.AddHelp(chemistry, "Тип батареи", PartParameter.BatteryType);
 
+            ElectricSpec ReadMotor(double minKw, double maxKw) => new ElectricSpec
+            {
+                PowerKw = Read(power, minKw, maxKw),
+                CapacityKwh = Read(battery, Limits.MinCapacityKwh, Limits.MaxCapacityKwh),
+                Chemistry = (BatteryChemistry)chemistry.SelectedIndex
+            };
+
+            editor.AddStepButtons(power, "1 кВт", increase =>
+            {
+                var motor = ReadMotor(0, 99.99);
+                if (increase) ++motor;
+                else --motor;
+                return motor.PowerKw;
+            });
+
             return editor.Edit(owner, () =>
             {
                 var title = ReadName(name);
-                var spec = new ElectricSpec
-                {
-                    PowerKw = Read(power, Limits.MinMotorKw, Limits.MaxMotorKw),
-                    CapacityKwh = Read(battery, Limits.MinCapacityKwh, Limits.MaxCapacityKwh),
-                    Chemistry = (BatteryChemistry)chemistry.SelectedIndex
-                };
+                var spec = ReadMotor(Limits.MinMotorKw, Limits.MaxMotorKw);
                 if (spec.PowerKw > spec.CapacityKwh * Limits.MaxCRate(spec.Chemistry) + 1e-9)
                     throw new FormatException($"Для этой батареи при ёмкости {spec.CapacityKwh:g} кВт·ч " +
                         $"допустимо до {Math.Min(Limits.MaxMotorKw, spec.CapacityKwh * Limits.MaxCRate(spec.Chemistry)):g} кВт.");
@@ -986,14 +1025,16 @@ namespace DiamondKartCup.UI
             });
         }
 
-        public static CatalogEntry<Pilot> CreatePilot(IWin32Window owner)
+        public static CatalogEntry<Pilot> CreatePilot(IWin32Window owner, Pilot source = null)
         {
             using var editor = new PartEditor("Создать пилота");
-            var name = editor.Field("Имя и фамилия пилота", "Мой пилот", 28);
-            var skill = editor.Field("Повороты (50–99)", "88", 2, true);
-            var launch = editor.Field("Старт (50–99)", "75", 2, true);
-            var brake = editor.Field("Торможение (50–99)", "75", 2, true);
-            var weight = editor.Field("Вес, кг (55–90)", "65", 5, true, true);
+            const string defaultName = "Мой пилот";
+            var draft = source == null ? new Pilot(defaultName, 88, 65) : new Pilot(source);
+            var name = editor.Field("Имя и фамилия пилота", defaultName, 28);
+            var skill = editor.Field("Повороты (50–99)", FieldValue(draft.Skill), 2, true);
+            var launch = editor.Field("Старт (50–99)", FieldValue(draft.LaunchSkill), 2, true);
+            var brake = editor.Field("Торможение (50–99)", FieldValue(draft.BrakingSkill), 2, true);
+            var weight = editor.Field("Вес, кг (55–90)", FieldValue(draft.WeightKg), 5, true, true);
             var hint = Theme.Lbl("Высокий навык поворотов помогает поддерживать скорость.\r\nТорможение позволяет позже сбросить скорость перед поворотом,\r\nа навык старта даёт преимущество на первых метрах.", 10, Theme.Muted);
             Theme.Place(editor, hint, new Rectangle(24, editor.rowY, 592, 60));
 
@@ -1001,6 +1042,14 @@ namespace DiamondKartCup.UI
             editor.AddHelp(launch, "Старт", PartParameter.Launch);
             editor.AddHelp(brake, "Торможение", PartParameter.Braking);
             editor.AddHelp(weight, "Вес пилота", PartParameter.Weight);
+
+            editor.AddStepButtons(skill, "1 балл", increase =>
+            {
+                var pilot = new Pilot(draft.Name, (int)Read(skill, 0, 99), draft.WeightKg, draft.LaunchSkill, draft.BrakingSkill);
+                if (increase) ++pilot;
+                else --pilot;
+                return pilot.Skill;
+            });
 
             return editor.Edit(owner, () =>
             {
@@ -1012,6 +1061,36 @@ namespace DiamondKartCup.UI
                 return new CatalogEntry<Pilot>(title, new Pilot(title, driving, mass, launching, braking), true);
             });
         }
+
+        private void AddStepButtons(TextBox field, string step, Func<bool, double> change)
+        {
+            void AddButton(string text, bool increase, int x)
+            {
+                var button = Theme.Btn(text, Theme.Card, Theme.Fg);
+                button.Bounds = new Rectangle(x, field.Top, 38, field.Height);
+                button.AccessibleName = $"{(increase ? "Увеличить" : "Уменьшить")} {field.AccessibleName} на {step}";
+                button.Click += (s, e) =>
+                {
+                    try
+                    {
+                        field.Text = FieldValue(change(increase));
+                        message.Text = "";
+                    }
+                    catch (FormatException error)
+                    {
+                        message.Text = error.Message;
+                    }
+                };
+                Controls.Add(button);
+            }
+
+            int right = field.Right;
+            AddButton("−", false, field.Left);
+            field.SetBounds(field.Left + 44, field.Top, field.Width - 88, field.Height);
+            AddButton("+", true, right - 38);
+        }
+
+        private static string FieldValue(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
         private void AddHelp(Control field, string caption, PartParameter parameter)
         {
