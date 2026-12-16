@@ -21,6 +21,8 @@
 
 В `Models.cs` находятся классы болида и силовых установок, симуляция, настройки и правила игры. В `Program.cs` находятся запуск и интерфейс.
 
+В проекте есть две диаграммы реальных классов — [силовые установки](Diagrams/Powertrain.svg) и [гараж, гонка и достижения](Diagrams/Game.svg). Их общий исходник [Classes.puml](Diagrams/Classes.puml) можно открыть в Обозревателе решений Visual Studio. Для экспорта обеих схем запустите из папки игры команду `java -jar "C:\Tools\plantuml.jar" -tsvg "Diagrams\Classes.puml"`, указав путь к своему `plantuml.jar`. Встроенный Class Designer (`.cd`) требует .NET Framework. Этот проект использует .NET 8, на котором гибрид реализует методы интерфейсов по умолчанию.
+
 В `Models.cs` интерфейсы `ICombustionEngine` и `IElectricMotor` наследуют `IPowertrain`. Интерфейс `IHybridPowertrain` наследует их оба и явно реализует `DriveForce` и `Consume`, разрешая конфликт ромбовидного наследования. Гибрид складывает тягу двигателей и распределяет расход по их вкладу.
 
 ```text

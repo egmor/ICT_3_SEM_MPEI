@@ -4,6 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using System;
@@ -30,6 +31,9 @@ namespace DiamondKartCup.UI
 
     internal sealed class MainForm : Form
     {
+        [DllImport("user32.dll")]
+        private static extern int GetMessageTime();
+
         private Control current;
         private GameSession session;
         private readonly Track track = Track.Create(2.0);
@@ -57,7 +61,7 @@ namespace DiamondKartCup.UI
             {
                 // Бит 30 отличает первое нажатие от автоповтора уже зажатой клавиши.
                 if ((msg.LParam.ToInt64() & (1L << 30)) == 0)
-                    race.PressStart();
+                    race.PressStart(GetMessageTime());
                 return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
@@ -1303,6 +1307,7 @@ namespace DiamondKartCup.UI
         private readonly CompetitorRun opponent;
         private readonly Label reactions;
         private readonly double opponentReaction = RaceStart.PickOpponentReaction(Random.Shared);
+        private int signalTick;
         private int selectedSpeed = 1;
 
         public event Action<RaceResult> Finished;
@@ -1393,12 +1398,16 @@ namespace DiamondKartCup.UI
             }
         }
 
-        public void PressStart()
+        public void PressStart(int keyTick)
         {
             if (!watch.IsRunning || start.ReactionTime.HasValue) return;
 
             double now = watch.Elapsed.TotalSeconds;
-            start.Press(now);
+            // Время сообщения сохраняет порядок событий, даже если нажатие ждало в очереди Windows.
+            double pressedAt = start.SignalTime is double signal
+                ? signal + unchecked(keyTick - signalTick) / 1000.0
+                : now;
+            start.Press(pressedAt);
             if (start.Penalty != StartPenalty.None)
             {
                 FinishDisqualified();
@@ -1416,13 +1425,22 @@ namespace DiamondKartCup.UI
         private void OnTick(object sender, EventArgs e)
         {
             double now = watch.Elapsed.TotalSeconds;
-            start.Update(now);
+            start.Update(now, ShowStartSignal);
             if (start.Penalty != StartPenalty.None)
             {
                 FinishDisqualified();
                 return;
             }
-            UpdateRace(now);
+            UpdateRace(Math.Max(now, start.SignalTime.GetValueOrDefault()));
+        }
+
+        private double ShowStartSignal()
+        {
+            view.StartLights = 0;
+            view.StartSignal = true;
+            view.Refresh();
+            signalTick = Environment.TickCount;
+            return watch.Elapsed.TotalSeconds;
         }
 
         private void UpdateRace(double now)

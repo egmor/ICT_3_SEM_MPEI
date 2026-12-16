@@ -729,12 +729,12 @@ namespace DiamondKartCup.Core
         public int LitLightsAt(double elapsed) => SignalTime.HasValue ? 0
             : Math.Clamp((int)(elapsed / LightInterval), 0, LightCount);
 
-        public void Update(double elapsed)
+        public void Update(double elapsed, Func<double> showSignal = null)
         {
             if (Penalty != StartPenalty.None || ReactionTime.HasValue) return;
 
             if (!SignalTime.HasValue && elapsed >= lightsOutAt)
-                SignalTime = elapsed;
+                SignalTime = showSignal?.Invoke() ?? elapsed;
             if (SignalTime.HasValue && elapsed > SignalTime.Value + ReactionLimitSeconds)
                 Penalty = StartPenalty.MissedStart;
         }
@@ -1048,7 +1048,7 @@ namespace DiamondKartCup.Core
             new Achievement(AchievementId.FirstWin, "Первая победа", "Одержать первую победу."),
             new Achievement(AchievementId.Pro, "Ты стал профи", "Победить на сложности «Профи»."),
             new Achievement(AchievementId.Champion, "Champion", "Победить на сложности «Чемпион»."),
-            new Achievement(AchievementId.Robot, "Робот", "Среагировать на старт быстрее чем за 0,20 с."),
+            new Achievement(AchievementId.Robot, "Робот", "Стартовать без штрафа с реакцией быстрее 0,20 с."),
             new Achievement(AchievementId.ThreeElements, "Мастер 3х стихий", "Победить на ДВС, электродвигателе и гибриде."),
             new Achievement(AchievementId.Hammertime, "Hammertime", "Победить, уступив сопернику на старте с реакцией дольше 0,30 с."),
             new Achievement(AchievementId.Schumacher, "Schumacher", "Получить A на всех четырёх стандартных сложностях."),
@@ -1068,7 +1068,8 @@ namespace DiamondKartCup.Core
             var earned = new List<Achievement>();
             Unlock(AchievementId.FirstRace);
 
-            if (race.Penalty == StartPenalty.None && race.PlayerReaction is < 0.20)
+            if (race.Penalty == StartPenalty.None && race.PlayerReaction is >= 0 and double reaction
+                && Math.Round(reaction, 9) < 0.20)
                 Unlock(AchievementId.Robot);
 
             if (race.Won)
