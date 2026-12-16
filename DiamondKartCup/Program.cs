@@ -100,6 +100,7 @@ namespace DiamondKartCup.UI
             customSettings = custom;
             session = new GameSession
             {
+                StandardDifficulty = custom == null ? level : (Difficulty?)null,
                 PlayerBudget = custom?.PlayerBudget ?? DifficultyInfo.PlayerBudget(level),
                 PlayerColor = color,
                 OpponentColor = ColorUtil.Opposite(color),
@@ -123,11 +124,15 @@ namespace DiamondKartCup.UI
 
         private void ShowResults(RaceResult race)
         {
-            var earned = achievements.RecordRace(customSettings == null ? difficulty : null, race,
+            var lockedBeforeRace = race.Completed
+                ? AchievementProgress.Catalog.Where(item => !achievements.IsUnlocked(item.Id)).ToArray()
+                : Array.Empty<Achievement>();
+            achievements.RecordRace(session.StandardDifficulty, race,
                 session.PlayerConfig, session.OpponentConfig);
             if (achievementSavePending || race.Completed)
                 achievementSavePending = !achievements.TrySave(AchievementPath);
 
+            var earned = lockedBeforeRace.Where(item => achievements.IsUnlocked(item.Id)).ToArray();
             var result = new ResultScreen(session, race, earned, !achievementSavePending);
             result.MenuRequested += (s, e) => ShowMenu();
             result.ReplayRequested += (s, e) => StartRace();
@@ -143,6 +148,7 @@ namespace DiamondKartCup.UI
 
     internal sealed class GameSession
     {
+        public Difficulty? StandardDifficulty { get; set; }
         public int PlayerBudget { get; set; }
         public Color PlayerColor { get; set; }
         public Color OpponentColor { get; set; }
@@ -179,9 +185,9 @@ namespace DiamondKartCup.UI
             Theme.AddLabel(this, "Соберите болид, выберите пилота и выиграйте заезд.", 32, 102, 1080, 34, 12, Theme.Muted);
             Theme.AddLabel(this, "СЛОЖНОСТЬ", 32, 153, 310, 26, 11, Theme.Fg);
 
-            var levels = (Difficulty[])Enum.GetValues(typeof(Difficulty));
-            cards = new DifficultyCard[levels.Length];
-            for (int i = 0; i < levels.Length; i++)
+            var levels = DifficultyInfo.StandardLevels;
+            cards = new DifficultyCard[levels.Count];
+            for (int i = 0; i < levels.Count; i++)
             {
                 var card = new DifficultyCard(levels[i]) { Bounds = new Rectangle(30 + i * 284, 188, 268, 184) };
                 card.Click += (s, e) => SelectLevel(card.Level);
@@ -332,7 +338,9 @@ namespace DiamondKartCup.UI
 
                 var title = Theme.Lbl(achievement.Name, 11, unlocked ? Theme.Gold : Theme.Fg, FontStyle.Bold);
                 Theme.Place(row, title, new Rectangle(50, 2, 575, 22));
-                var condition = Theme.Lbl(achievement.Condition, 9.5f, Theme.Muted);
+                string description = achievement.Id == AchievementId.Schumacher && !unlocked
+                    ? DescribeSchumacherProgress(progress) : achievement.Condition;
+                var condition = Theme.Lbl(description, 9.5f, Theme.Muted);
                 Theme.Place(row, condition, new Rectangle(50, 24, 575, 22));
             }
 
@@ -343,6 +351,13 @@ namespace DiamondKartCup.UI
             AcceptButton = close;
             CancelButton = close;
             ActiveControl = close;
+        }
+
+        private static string DescribeSchumacherProgress(AchievementProgress progress)
+        {
+            var levels = DifficultyInfo.StandardLevels;
+            var missing = levels.Where(level => !progress.HasTopGrade(level)).Select(DifficultyInfo.Title).ToArray();
+            return $"Победы на A {levels.Count - missing.Length}/{levels.Count}   ·   Осталось: {string.Join(", ", missing)}";
         }
     }
 
@@ -1615,7 +1630,8 @@ namespace DiamondKartCup.UI
                 RacePenalty.Retired => "Вы сошли с дистанции",
                 _ => $"Разница   {Theme.Num(Math.Abs(race.PlayerTime.Value - race.OpponentTime.Value), 2)} с"
             };
-            var gap = Theme.Lbl(raceSummary, 15, Theme.Muted, align: ContentAlignment.MiddleCenter);
+            string mode = session.StandardDifficulty is Difficulty level ? DifficultyInfo.Title(level) : "Настраиваемая сложность";
+            var gap = Theme.Lbl($"{mode}   ·   {raceSummary}", 15, Theme.Muted, align: ContentAlignment.MiddleCenter);
             Theme.Place(this, gap, new Rectangle(110, 115, 960, 40));
             var rating = Theme.Lbl($"Оценка {grade}   ·   {RaceRating.Describe(grade)}", 17, won ? Theme.Gold : Theme.Bad,
                 FontStyle.Bold, ContentAlignment.MiddleCenter);

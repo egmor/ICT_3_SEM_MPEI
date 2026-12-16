@@ -283,6 +283,11 @@ namespace DiamondKartCup.Core
 
     public static class DifficultyInfo
     {
+        public static IReadOnlyList<Difficulty> StandardLevels { get; } = Array.AsReadOnly(new[]
+        {
+            Difficulty.Rookie, Difficulty.Amateur, Difficulty.Pro, Difficulty.Champion
+        });
+
         public static string Title(Difficulty d)
         {
             switch (d)
@@ -1143,6 +1148,7 @@ namespace DiamondKartCup.Core
         public int UnlockedCount => unlocked.Count;
         public double? BestReaction { get; private set; }
         public bool IsUnlocked(AchievementId id) => unlocked.Contains(id);
+        public bool HasTopGrade(Difficulty level) => topGrades.Contains(level);
 
         public static AchievementProgress Load(string path)
         {
@@ -1150,6 +1156,7 @@ namespace DiamondKartCup.Core
             try
             {
                 progress.MergeSave(path);
+                progress.UnlockMilestones(id => progress.unlocked.Add(id));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -1259,7 +1266,7 @@ namespace DiamondKartCup.Core
         private void UnlockMilestones(Action<AchievementId> unlock)
         {
             if (powertrainWins.Count == 3) unlock(AchievementId.ThreeElements);
-            if (topGrades.Count == Enum.GetValues(typeof(Difficulty)).Length) unlock(AchievementId.Schumacher);
+            if (topGrades.IsSupersetOf(DifficultyInfo.StandardLevels)) unlock(AchievementId.Schumacher);
             if (UnlockedCount == Catalog.Count - 1) unlock(AchievementId.Goat);
         }
     }
