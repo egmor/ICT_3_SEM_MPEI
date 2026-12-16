@@ -1044,7 +1044,7 @@ namespace DiamondKartCup.Core
 
         public static IReadOnlyList<Achievement> Catalog { get; } = Array.AsReadOnly(new[]
         {
-            new Achievement(AchievementId.FirstRace, "Первый заезд", "Завершить первый заезд."),
+            new Achievement(AchievementId.FirstRace, "Первый заезд", "Впервые финишировать без дисквалификации."),
             new Achievement(AchievementId.FirstWin, "Первая победа", "Одержать первую победу."),
             new Achievement(AchievementId.Pro, "Ты стал профи", "Победить на сложности «Профи»."),
             new Achievement(AchievementId.Champion, "Champion", "Победить на сложности «Чемпион»."),
@@ -1065,11 +1065,13 @@ namespace DiamondKartCup.Core
 
         public IReadOnlyList<Achievement> RecordRace(Difficulty? difficulty, RaceResult race, KartConfig player, KartConfig opponent)
         {
+            if (race.Penalty != StartPenalty.None || !race.PlayerTime.HasValue)
+                return Array.Empty<Achievement>();
+
             var earned = new List<Achievement>();
             Unlock(AchievementId.FirstRace);
 
-            if (race.Penalty == StartPenalty.None && race.PlayerReaction is >= 0 and double reaction
-                && Math.Round(reaction, 9) < 0.20)
+            if (race.PlayerReaction is >= 0 and double reaction && Math.Round(reaction, 9) < 0.20)
                 Unlock(AchievementId.Robot);
 
             if (race.Won)
