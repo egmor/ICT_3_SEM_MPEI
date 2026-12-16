@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
 using System;
 
 namespace DiamondKartCup.Core
@@ -769,7 +770,8 @@ namespace DiamondKartCup.Core
         public double? PlayerReaction { get; }
         public double? OpponentReaction { get; }
         public RacePenalty Penalty { get; }
-        public bool Won => Penalty == RacePenalty.None && PlayerTime <= OpponentTime;
+        public bool Completed => Penalty == RacePenalty.None && PlayerTime.HasValue;
+        public bool Won => Completed && PlayerTime <= OpponentTime;
 
         public RaceResult(double? playerTime, double? opponentTime, double? playerReaction,
             double? opponentReaction, RacePenalty penalty = RacePenalty.None)
@@ -1118,6 +1120,7 @@ namespace DiamondKartCup.Core
     internal sealed class AchievementProgress
     {
         private enum PowertrainKind { Combustion, Electric, Hybrid }
+        private const string SaveVersion = "DiamondKartCup progress 1";
 
         public static IReadOnlyList<Achievement> Catalog { get; } = Array.AsReadOnly(new[]
         {
@@ -1138,18 +1141,90 @@ namespace DiamondKartCup.Core
         private readonly HashSet<PowertrainKind> powertrainWins = new();
 
         public int UnlockedCount => unlocked.Count;
+        public double? BestReaction { get; private set; }
         public bool IsUnlocked(AchievementId id) => unlocked.Contains(id);
+
+        public static AchievementProgress Load(string path)
+        {
+            var progress = new AchievementProgress();
+            try
+            {
+                progress.MergeSave(path);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return progress;
+        }
+
+        public bool TrySave(string path)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                using (File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                {
+                    MergeSave(path);
+                    UnlockMilestones(id => unlocked.Add(id));
+                    string temporary = path + ".tmp";
+                    File.WriteAllLines(temporary, new[]
+                    {
+                        SaveVersion,
+                        string.Join(",", unlocked),
+                        string.Join(",", topGrades),
+                        string.Join(",", powertrainWins),
+                        BestReaction?.ToString("R", CultureInfo.InvariantCulture) ?? ""
+                    });
+
+                    if (File.Exists(path)) File.Replace(temporary, path, null);
+                    else File.Move(temporary, path);
+                }
+                return true;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        private void MergeSave(string path)
+        {
+            if (!File.Exists(path)) return;
+
+            string[] lines = File.ReadAllLines(path);
+            if (lines.Length != 5 || lines[0] != SaveVersion) return;
+
+            ReadSet(lines[1], unlocked);
+            ReadSet(lines[2], topGrades);
+            ReadSet(lines[3], powertrainWins);
+            if (double.TryParse(lines[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double reaction))
+                RecordReaction(reaction);
+        }
+
+        private static void ReadSet<T>(string line, HashSet<T> values) where T : struct, Enum
+        {
+            foreach (string name in line.Split(','))
+                if (Enum.TryParse(name, out T value) && Enum.IsDefined(typeof(T), value))
+                    values.Add(value);
+        }
+
+        private void RecordReaction(double reaction)
+        {
+            if (reaction is >= 0 and <= RaceStart.ReactionLimitSeconds &&
+                (!BestReaction.HasValue || reaction < BestReaction.Value))
+                BestReaction = reaction;
+        }
 
         public IReadOnlyList<Achievement> RecordRace(Difficulty? difficulty, RaceResult race, KartConfig player, KartConfig opponent)
         {
-            if (race.Penalty != RacePenalty.None || !race.PlayerTime.HasValue)
+            if (!race.Completed)
                 return Array.Empty<Achievement>();
 
             var earned = new List<Achievement>();
             Unlock(AchievementId.FirstRace);
 
-            if (race.PlayerReaction is >= 0 and double reaction && Math.Round(reaction, 9) < 0.20)
-                Unlock(AchievementId.Robot);
+            if (race.PlayerReaction is double reaction)
+            {
+                RecordReaction(reaction);
+                if (reaction >= 0 && Math.Round(reaction, 9) < 0.20) Unlock(AchievementId.Robot);
+            }
 
             if (race.Won)
             {
@@ -1160,7 +1235,6 @@ namespace DiamondKartCup.Core
                 var powertrain = player.Ice == null ? PowertrainKind.Electric
                     : player.Motor == null ? PowertrainKind.Combustion : PowertrainKind.Hybrid;
                 powertrainWins.Add(powertrain);
-                if (powertrainWins.Count == 3) Unlock(AchievementId.ThreeElements);
 
                 if (race.PlayerReaction is > 0.30 && race.PlayerReaction > race.OpponentReaction)
                     Unlock(AchievementId.Hammertime);
@@ -1168,12 +1242,11 @@ namespace DiamondKartCup.Core
                 if (RaceRating.For(true, player.TotalCost, opponent.TotalCost) == 'A')
                 {
                     if (difficulty is Difficulty level) topGrades.Add(level);
-                    if (topGrades.Count == Enum.GetValues(typeof(Difficulty)).Length) Unlock(AchievementId.Schumacher);
                     Unlock(AchievementId.Economy);
                 }
             }
 
-            if (unlocked.Count == Catalog.Count - 1) Unlock(AchievementId.Goat);
+            UnlockMilestones(Unlock);
             return earned;
 
             void Unlock(AchievementId id)
@@ -1181,6 +1254,13 @@ namespace DiamondKartCup.Core
                 if (unlocked.Add(id))
                     earned.Add(Catalog[(int)id]);
             }
+        }
+
+        private void UnlockMilestones(Action<AchievementId> unlock)
+        {
+            if (powertrainWins.Count == 3) unlock(AchievementId.ThreeElements);
+            if (topGrades.Count == Enum.GetValues(typeof(Difficulty)).Length) unlock(AchievementId.Schumacher);
+            if (UnlockedCount == Catalog.Count - 1) unlock(AchievementId.Goat);
         }
     }
 

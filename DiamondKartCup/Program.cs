@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -37,12 +38,15 @@ namespace DiamondKartCup.UI
         private Control current;
         private GameSession session;
         private readonly Track track = Track.Create(2.0);
-        private readonly AchievementProgress achievements = new AchievementProgress();
+        private static readonly string AchievementPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DiamondKartCup", "progress.txt");
+        private readonly AchievementProgress achievements = AchievementProgress.Load(AchievementPath);
         private readonly Workshop workshop = new Workshop();
         private readonly Random random = new Random();
         private Difficulty difficulty = Difficulty.Amateur;
         private CustomRaceSettings customSettings;
         private Color playerColor = ColorUtil.Palette[0];
+        private bool achievementSavePending;
 
         public MainForm()
         {
@@ -121,10 +125,19 @@ namespace DiamondKartCup.UI
         {
             var earned = achievements.RecordRace(customSettings == null ? difficulty : null, race,
                 session.PlayerConfig, session.OpponentConfig);
-            var result = new ResultScreen(session, race, earned);
+            if (achievementSavePending || race.Completed)
+                achievementSavePending = !achievements.TrySave(AchievementPath);
+
+            var result = new ResultScreen(session, race, earned, !achievementSavePending);
             result.MenuRequested += (s, e) => ShowMenu();
             result.ReplayRequested += (s, e) => StartRace();
             Swap(result);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            if (achievementSavePending) achievements.TrySave(AchievementPath);
+            base.OnFormClosed(e);
         }
     }
 
@@ -295,7 +308,11 @@ namespace DiamondKartCup.UI
 
             var count = Theme.Lbl($"Открыто {progress.UnlockedCount} из {AchievementProgress.Catalog.Count}", 15,
                 Theme.Gold, FontStyle.Bold);
-            Theme.Place(this, count, new Rectangle(20, 12, 640, 33));
+            Theme.Place(this, count, new Rectangle(20, 12, 260, 33));
+
+            string best = progress.BestReaction is double reaction ? Theme.Num(reaction, 3) + " с" : "—";
+            Theme.AddLabel(this, $"Самая быстрая реакция   {best}", 280, 12, 380, 33, 12, Theme.Fg,
+                FontStyle.Bold, ContentAlignment.MiddleRight);
 
             for (int i = 0; i < AchievementProgress.Catalog.Count; i++)
             {
@@ -1578,7 +1595,7 @@ namespace DiamondKartCup.UI
         public event EventHandler MenuRequested;
         public event EventHandler ReplayRequested;
 
-        public ResultScreen(GameSession session, RaceResult race, IReadOnlyList<Achievement> earned)
+        public ResultScreen(GameSession session, RaceResult race, IReadOnlyList<Achievement> earned, bool progressSaved)
         {
             BackColor = Theme.Bg;
             bool disqualified = race.Penalty != RacePenalty.None;
@@ -1628,6 +1645,10 @@ namespace DiamondKartCup.UI
             var replay = Theme.Btn("Сыграть снова", Theme.Accent, Theme.Fg, 15);
             replay.Click += (s, e) => ReplayRequested?.Invoke(this, EventArgs.Empty);
             Theme.Place(this, replay, new Rectangle(600, 618, 320, 62));
+
+            if (!progressSaved)
+                Theme.AddLabel(this, "Не удалось сохранить прогресс достижений.", 110, 686, 960, 34, 11, Theme.Bad,
+                    align: ContentAlignment.MiddleCenter);
         }
 
         private static string FormatTime(double? seconds) =>
