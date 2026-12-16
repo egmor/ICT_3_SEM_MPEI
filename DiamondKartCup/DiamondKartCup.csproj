@@ -1,6 +1,5 @@
 <Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props"
-          Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
 
   <PropertyGroup>
     <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
@@ -42,10 +41,6 @@
     <EmbeddedResource Include="Assets\Sochi-Map.png">
       <LogicalName>DiamondKartCup.SochiMap</LogicalName>
     </EmbeddedResource>
-    <None Include="App.config" />
-    <None Include="Diagrams\Classes.puml" />
-    <None Include="Diagrams\Game.svg" />
-    <None Include="Diagrams\Powertrain.svg" />
   </ItemGroup>
 
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
