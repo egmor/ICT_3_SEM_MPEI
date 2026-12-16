@@ -867,7 +867,7 @@ namespace DiamondKartCup.UI
             using var editor = new PartEditor("Создать ДВС");
             var draft = source?.Copy() ?? new CombustionSpec(EngineStroke.FourStroke, 250, 9500, 10, 1);
             var turboDraft = draft as TurboCombustionSpec;
-            var name = editor.Field("Название", "Мой ДВС", 28);
+            var name = editor.NameField("Название", "Мой ДВС");
             var stroke = editor.Field("Число тактов (2 или 4)", draft.Stroke == EngineStroke.TwoStroke ? "2" : "4", 1, true);
             const string volumeCaption = "Объём, см³";
             const string rpmCaption = "Обороты, об/мин";
@@ -975,7 +975,7 @@ namespace DiamondKartCup.UI
             var draft = source == null
                 ? new ElectricSpec { PowerKw = 15, CapacityKwh = 1, Chemistry = BatteryChemistry.LiIonNmc }
                 : new ElectricSpec(source);
-            var name = editor.Field("Название", "Мой электродвигатель", 28);
+            var name = editor.NameField("Название", "Мой электродвигатель");
             var power = editor.Field("Мощность, кВт (3–30)", FieldValue(draft.PowerKw), 5, true, true);
             var battery = editor.Field("Ёмкость, кВт·ч (0,5–5)", FieldValue(draft.CapacityKwh), 5, true, true);
             var chemistry = editor.Choice("Тип батареи", (int)draft.Chemistry,
@@ -1028,7 +1028,7 @@ namespace DiamondKartCup.UI
             using var editor = new PartEditor("Создать пилота");
             const string defaultName = "Мой пилот";
             var draft = source == null ? new Pilot(defaultName, 88, 65) : new Pilot(source);
-            var name = editor.Field("Имя и фамилия пилота", defaultName, 28);
+            var name = editor.NameField("Имя и фамилия пилота", defaultName, allowDigits: false);
             var skill = editor.Field("Повороты (50–99)", FieldValue(draft.Skill), 2, true);
             var launch = editor.Field("Старт (50–99)", FieldValue(draft.LaunchSkill), 2, true);
             var brake = editor.Field("Торможение (50–99)", FieldValue(draft.BrakingSkill), 2, true);
@@ -1048,7 +1048,7 @@ namespace DiamondKartCup.UI
 
             return editor.Edit(owner, () =>
             {
-                string title = ReadName(name);
+                string title = ReadName(name, allowDigits: false);
                 int driving = (int)Read(skill, Pilot.MinSkillPercent, Pilot.MaxSkillPercent);
                 double mass = Read(weight, Pilot.MinWeightKg, Pilot.MaxWeightKg);
                 int launching = (int)Read(launch, Pilot.MinSkillPercent, Pilot.MaxSkillPercent);
@@ -1176,9 +1176,23 @@ namespace DiamondKartCup.UI
             return ShowDialog(owner) == DialogResult.OK ? result : null;
         }
 
-        private static string ReadName(TextBox field)
+        private TextBox NameField(string caption, string value, bool allowDigits = true)
         {
-            string name = field.Text.Trim();
+            var field = Field(caption, value, 28);
+            Theme.FilterInput(field, text => HasValidNameCharacters(text, allowDigits));
+            return field;
+        }
+
+        private static bool HasValidNameCharacters(string text, bool allowDigits) =>
+            Regex.IsMatch(text, allowDigits ? @"\A[\p{L}\p{Nd} ]*\z" : @"\A[\p{L} ]*\z");
+
+        private static string ReadName(TextBox field, bool allowDigits = true)
+        {
+            if (!HasValidNameCharacters(field.Text, allowDigits))
+                throw new FormatException(allowDigits
+                    ? "В названии двигателя допустимы только буквы, цифры и пробелы."
+                    : "В имени пилота допустимы только буквы и пробелы.");
+            string name = field.Text.Trim(' ');
             if (name.Length == 0) throw new FormatException("Введите название или имя.");
             return name;
         }
