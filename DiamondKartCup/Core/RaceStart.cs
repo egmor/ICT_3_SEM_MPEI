@@ -46,5 +46,8 @@ namespace DiamondKartCup.Core
     }
 
     internal sealed record RaceResult(double? PlayerTime, double? OpponentTime, double? PlayerReaction,
-        double? OpponentReaction, StartPenalty Penalty = StartPenalty.None);
+        double? OpponentReaction, StartPenalty Penalty = StartPenalty.None)
+    {
+        public bool Won => Penalty == StartPenalty.None && PlayerTime <= OpponentTime;
+    }
 }

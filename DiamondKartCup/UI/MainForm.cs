@@ -10,6 +10,7 @@ namespace DiamondKartCup.UI
         private Control current;
         private GameSession session;
         private readonly Track track = Track.Create(2.0);
+        private readonly AchievementProgress achievements = new AchievementProgress();
         private readonly Workshop workshop = new Workshop();
         private Difficulty difficulty = Difficulty.Amateur;
         private CustomRaceSettings customSettings;
@@ -55,7 +56,7 @@ namespace DiamondKartCup.UI
 
         private void ShowMenu()
         {
-            var menu = new MenuScreen(difficulty, playerColor, customSettings);
+            var menu = new MenuScreen(difficulty, playerColor, customSettings, achievements);
             menu.StartRequested += ShowGarage;
             Swap(menu);
         }
@@ -88,7 +89,9 @@ namespace DiamondKartCup.UI
 
         private void ShowResults(RaceResult race)
         {
-            var result = new ResultScreen(session, race);
+            var earned = achievements.RecordRace(customSettings == null ? difficulty : null, race,
+                session.PlayerConfig, session.OpponentConfig);
+            var result = new ResultScreen(session, race, earned);
             result.MenuRequested += (s, e) => ShowMenu();
             Swap(result);
         }

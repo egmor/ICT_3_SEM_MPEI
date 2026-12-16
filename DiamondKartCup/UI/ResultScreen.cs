@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using DiamondKartCup.Core;
 
@@ -9,11 +11,11 @@ namespace DiamondKartCup.UI
     {
         public event EventHandler MenuRequested;
 
-        public ResultScreen(GameSession session, RaceResult race)
+        public ResultScreen(GameSession session, RaceResult race, IReadOnlyList<Achievement> earned)
         {
             BackColor = Theme.Bg;
             bool disqualified = race.Penalty != StartPenalty.None;
-            bool won = !disqualified && race.PlayerTime <= race.OpponentTime;
+            bool won = race.Won;
             int playerCost = session.PlayerConfig.TotalCost;
             int opponentCost = session.OpponentConfig.TotalCost;
             char grade = RaceRating.For(won, playerCost, opponentCost);
@@ -44,8 +46,17 @@ namespace DiamondKartCup.UI
             string comparison = difference == 0 ? "Обе сборки стоят одинаково" :
                 $"Ваша сборка {(difference < 0 ? "дешевле" : "дороже")} на {Theme.Money(Math.Abs(difference))}";
             var costs = Theme.Lbl(comparison, 15, Theme.Fg, FontStyle.Bold, ContentAlignment.MiddleCenter);
-            costs.Bounds = new Rectangle(110, 547, 960, 42);
+            costs.Bounds = new Rectangle(110, 540, 960, 34);
             Controls.Add(costs);
+
+            if (earned.Count > 0)
+            {
+                string names = string.Join("  ·  ", earned.Select(achievement => achievement.Name));
+                var unlocked = Theme.Lbl($"Открыто   {names}", 11, Theme.Gold,
+                    FontStyle.Bold, ContentAlignment.MiddleCenter);
+                unlocked.Bounds = new Rectangle(55, 574, 1070, 42);
+                Controls.Add(unlocked);
+            }
 
             var menu = Theme.Btn("Вернуться в меню", Theme.Accent, Theme.Fg, 15);
             menu.Bounds = new Rectangle(410, 618, 360, 62);

@@ -20,7 +20,7 @@ namespace DiamondKartCup.UI
 
         public event Action<Difficulty, Color, CustomRaceSettings> StartRequested;
 
-        public MenuScreen(Difficulty level, Color color, CustomRaceSettings previousCustom)
+        public MenuScreen(Difficulty level, Color color, CustomRaceSettings previousCustom, AchievementProgress progress)
         {
             BackColor = Theme.Bg;
             DoubleBuffered = true;
@@ -100,6 +100,16 @@ namespace DiamondKartCup.UI
                 $"F — {RaceRating.Describe('F')}.",
                 "Оценка за гонку", MessageBoxButtons.OK, MessageBoxIcon.Information);
             Controls.Add(grading);
+
+            var achievements = Theme.Btn($"Достижения   {progress.UnlockedCount}/{AchievementProgress.Catalog.Count}",
+                Theme.Card, Theme.Fg, 10);
+            achievements.Bounds = new Rectangle(925, 665, 225, 35);
+            achievements.Click += (s, e) =>
+            {
+                using var dialog = new AchievementsForm(progress);
+                dialog.ShowDialog(FindForm());
+            };
+            Controls.Add(achievements);
 
             this.level = level;
             customSettings = lastCustomSettings = previousCustom;
