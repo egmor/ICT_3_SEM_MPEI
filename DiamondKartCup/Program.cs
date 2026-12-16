@@ -39,6 +39,7 @@ namespace DiamondKartCup.UI
         private readonly Track track = Track.Create(2.0);
         private readonly AchievementProgress achievements = new AchievementProgress();
         private readonly Workshop workshop = new Workshop();
+        private readonly Random random = new Random();
         private Difficulty difficulty = Difficulty.Amateur;
         private CustomRaceSettings customSettings;
         private Color playerColor = ColorUtil.Palette[0];
@@ -99,7 +100,7 @@ namespace DiamondKartCup.UI
                 PlayerColor = color,
                 OpponentColor = ColorUtil.Opposite(color),
                 Track = track,
-                OpponentConfig = custom == null ? OpponentAi.Build(level, Random.Shared.Next(2) == 1) :
+                OpponentConfig = custom == null ? OpponentAi.Build(level, random.Next(2) == 1) :
                     OpponentAi.BuildCustom(custom.OpponentBudget, track)
             };
 
@@ -107,7 +108,7 @@ namespace DiamondKartCup.UI
             garage.BackRequested += (s, e) => ShowMenu();
             garage.RaceRequested += (s, e) =>
             {
-                var race = new RaceScreen(session);
+                var race = new RaceScreen(session, random);
                 race.Finished += ShowResults;
                 Swap(race);
             };
@@ -162,7 +163,7 @@ namespace DiamondKartCup.UI
             Theme.AddLabel(this, "Соберите болид, выберите пилота и выиграйте заезд.", 32, 102, 1080, 34, 12, Theme.Muted);
             Theme.AddLabel(this, "СЛОЖНОСТЬ", 32, 153, 310, 26, 11, Theme.Fg);
 
-            var levels = Enum.GetValues<Difficulty>();
+            var levels = (Difficulty[])Enum.GetValues(typeof(Difficulty));
             cards = new DifficultyCard[levels.Length];
             for (int i = 0; i < levels.Length; i++)
             {
@@ -1298,7 +1299,7 @@ namespace DiamondKartCup.UI
         private readonly TrackView view = new TrackView();
         private readonly Timer timer = new Timer();
         private readonly Stopwatch watch = new Stopwatch();
-        private readonly RaceStart start = new RaceStart(0.65 + Random.Shared.NextDouble() * 1.15);
+        private readonly RaceStart start;
         private readonly RacePlayback playback = new RacePlayback();
         private readonly Label clock;
         private readonly RaceTiming timing;
@@ -1306,14 +1307,16 @@ namespace DiamondKartCup.UI
         private CompetitorRun player;
         private readonly CompetitorRun opponent;
         private readonly Label reactions;
-        private readonly double opponentReaction = RaceStart.PickOpponentReaction(Random.Shared);
+        private readonly double opponentReaction;
         private int signalTick;
         private int selectedSpeed = 1;
 
         public event Action<RaceResult> Finished;
 
-        public RaceScreen(GameSession session)
+        public RaceScreen(GameSession session, Random random)
         {
+            start = new RaceStart(0.65 + random.NextDouble() * 1.15);
+            opponentReaction = RaceStart.PickOpponentReaction(random);
             BackColor = Theme.Bg;
             playerLap = RaceSimulator.Run(session.PlayerConfig, session.Track);
             player = playerLap.WithStartDelay(RaceStart.ReactionLimitSeconds);
@@ -1678,8 +1681,8 @@ namespace DiamondKartCup.UI
 
         public static PointF PositionAt(double progress)
         {
-            double distance = MapDistance(Math.Clamp(progress, 0, 1));
-            if (distance == Distances[^1]) return Centerline[0];
+            double distance = MapDistance(Limits.Clamp(progress, 0, 1));
+            if (distance == Distances[Distances.Length - 1]) return Centerline[0];
 
             int index = Array.BinarySearch(Distances, distance);
             if (index >= 0) return Centerline[index];

@@ -156,17 +156,30 @@ namespace DiamondKartCup.Core
 
         public static double MaxPowerFor(BatteryChemistry chemistry, double capacity) =>
             Math.Min(MaxMotorKw, Math.Floor((capacity * MaxCRate(chemistry) + 1e-9) * 100) / 100);
+
+        internal static double Clamp(double value, double min, double max) => Math.Min(max, Math.Max(min, value));
     }
 
-    internal sealed class AdjustableParameter(double value, double min, double max, double step)
+    internal sealed class AdjustableParameter
     {
-        public double Value { get; } = value;
+        private readonly double min;
+        private readonly double max;
+        private readonly double step;
+        public double Value { get; }
+
+        public AdjustableParameter(double value, double min, double max, double step)
+        {
+            Value = value;
+            this.min = min;
+            this.max = max;
+            this.step = step;
+        }
 
         public static AdjustableParameter operator ++(AdjustableParameter parameter) => parameter.Move(1);
         public static AdjustableParameter operator --(AdjustableParameter parameter) => parameter.Move(-1);
 
         private AdjustableParameter Move(int direction) =>
-            new AdjustableParameter(Math.Clamp(Math.Round(Value + direction * step, 2), min, max), min, max, step);
+            new AdjustableParameter(Limits.Clamp(Math.Round(Value + direction * step, 2), min, max), min, max, step);
     }
 
     public static class EngineModel
@@ -342,19 +355,8 @@ namespace DiamondKartCup.Core
         }
     }
 
-    // ============================================================================================
-    //  АЛМАЗ СМЕРТИ
-    //
-    //                   IPowertrain               <- общая база: DriveForce(), Consume()
-    //                  /           \
-    //     ICombustionEngine     IElectricMotor    <- оба по-своему реализуют методы базы
-    //                  \           /
-    //               IHybridPowertrain             <- наследует ОБА: возникает конфликт
-    //
-    //  В C# нельзя наследовать несколько классов, но интерфейсы с реализацией по умолчанию это
-    //  позволяют. Если IHybridPowertrain не разрешит конфликт, компилятор выдаст ошибку CS8705:
-    //  у члена базы нет «самой специфичной» реализации. Разрешение - явная реализация в наследнике.
-    // ============================================================================================
+    // IHybridPowertrain наследует IPowertrain через обе ветви.
+    // В .NET Framework интерфейсы объявляют контракт, а реализацию задаёт класс гибрида.
     public interface IPowertrain
     {
         string Name { get; }
@@ -368,80 +370,18 @@ namespace DiamondKartCup.Core
     public interface ICombustionEngine : IPowertrain
     {
         CombustionSpec Engine { get; }
-
-        double CombustionForce(double speed, PowertrainState st)
-        {
-            if (st.FuelL <= 0.0) return 0.0;
-            double x = Math.Min(speed / SimConst.TopSpeed, 1.0);
-            // 2-тактный: «пиковая» характеристика; 4-тактный: ровная тяга с низов.
-            double curve = Engine.Stroke == EngineStroke.TwoStroke
-                ? Math.Max(0.18, x * (1.45 - 0.45 * x * x))
-                : 0.45 + 0.55 * x * (1.2 - 0.2 * x * x);
-            double power = EngineModel.PeakPowerKw(Engine) * 1000.0 * curve;
-            return power / Math.Max(speed, 4.0);
-        }
-
-        void BurnFuel(double wheelForce, double speed, double dt, PowertrainState st)
-        {
-            double shaftKw = wheelForce * speed / SimConst.DrivelineEff / 1000.0;
-            st.FuelL -= shaftKw * dt / 3600.0 * EngineModel.FuelPerKwh(Engine) * SimConst.FuelBurnScale;
-            if (st.FuelL < 0.0) st.FuelL = 0.0;
-        }
-
-        double IPowertrain.DriveForce(double speed, PowertrainState st) =>
-            CombustionForce(speed, st);
-
-        void IPowertrain.Consume(double wheelForce, double speed, double dt, PowertrainState st) =>
-            BurnFuel(wheelForce, speed, dt, st);
-
+        double CombustionForce(double speed, PowertrainState st);
+        void BurnFuel(double wheelForce, double speed, double dt, PowertrainState st);
     }
 
     public interface IElectricMotor : IPowertrain
     {
         ElectricSpec Motor { get; }
-
-        double ElectricForce(double speed, PowertrainState st)
-        {
-            if (st.EnergyKwh <= 0.0) return 0.0;
-            return Motor.PowerKw * 1000.0 / Math.Max(speed, SimConst.MotorBaseSpeed);
-        }
-
-        void DrainBattery(double wheelForce, double speed, double dt, PowertrainState st)
-        {
-            double shaftKw = wheelForce * speed / SimConst.DrivelineEff / 1000.0;
-            st.EnergyKwh -= shaftKw * dt / 3600.0 * SimConst.EnergyUseScale;
-            if (st.EnergyKwh < 0.0) st.EnergyKwh = 0.0;
-        }
-
-        double IPowertrain.DriveForce(double speed, PowertrainState st) =>
-            ElectricForce(speed, st);
-
-        void IPowertrain.Consume(double wheelForce, double speed, double dt, PowertrainState st) =>
-            DrainBattery(wheelForce, speed, dt, st);
-
+        double ElectricForce(double speed, PowertrainState st);
+        void DrainBattery(double wheelForce, double speed, double dt, PowertrainState st);
     }
 
-    public interface IHybridPowertrain : ICombustionEngine, IElectricMotor
-    {
-        // Разрешение конфликта: оба родителя реализуют IPowertrain.DriveForce, и «побеждает» только явная
-        // реализация здесь. Родителей напрямую вызвать нельзя, поэтому их логика вынесена в методы
-        // CombustionForce() и ElectricForce() с разными именами.
-        double IPowertrain.DriveForce(double speed, PowertrainState st)
-        {
-            return CombustionForce(speed, st) + ElectricForce(speed, st);
-        }
-
-        void IPowertrain.Consume(double wheelForce, double speed, double dt, PowertrainState st)
-        {
-            double fi = CombustionForce(speed, st);
-            double fe = ElectricForce(speed, st);
-            double total = fi + fe;
-            if (total <= 0.0) return;
-            BurnFuel(wheelForce * fi / total, speed, dt, st);
-            DrainBattery(wheelForce * fe / total, speed, dt, st);
-        }
-
-    }
+    public interface IHybridPowertrain : ICombustionEngine, IElectricMotor { }
 
     public abstract class Powertrain
     {
@@ -457,6 +397,30 @@ namespace DiamondKartCup.Core
         public override string Name => "ДВС";
         public override double MassKg => EngineModel.MassKg(Engine) + EngineModel.FuelMassKg(Engine);
         public override int CostRub => EngineModel.Cost(Engine);
+
+        public double DriveForce(double speed, PowertrainState st) => CombustionForce(speed, st);
+
+        public void Consume(double wheelForce, double speed, double dt, PowertrainState st) =>
+            BurnFuel(wheelForce, speed, dt, st);
+
+        public double CombustionForce(double speed, PowertrainState st)
+        {
+            if (st.FuelL <= 0.0) return 0.0;
+            double x = Math.Min(speed / SimConst.TopSpeed, 1.0);
+            // 2-тактный: «пиковая» характеристика; 4-тактный: ровная тяга с низов.
+            double curve = Engine.Stroke == EngineStroke.TwoStroke
+                ? Math.Max(0.18, x * (1.45 - 0.45 * x * x))
+                : 0.45 + 0.55 * x * (1.2 - 0.2 * x * x);
+            double power = EngineModel.PeakPowerKw(Engine) * 1000.0 * curve;
+            return power / Math.Max(speed, 4.0);
+        }
+
+        public void BurnFuel(double wheelForce, double speed, double dt, PowertrainState st)
+        {
+            double shaftKw = wheelForce * speed / SimConst.DrivelineEff / 1000.0;
+            st.FuelL -= shaftKw * dt / 3600.0 * EngineModel.FuelPerKwh(Engine) * SimConst.FuelBurnScale;
+            if (st.FuelL < 0.0) st.FuelL = 0.0;
+        }
     }
 
     public sealed class TurboCombustionEngine : CombustionEngine
@@ -473,21 +437,67 @@ namespace DiamondKartCup.Core
         public override string Name => "Электромотор";
         public override double MassKg => MotorModel.MassKg(Motor);
         public override int CostRub => MotorModel.Cost(Motor);
+
+        public double DriveForce(double speed, PowertrainState st) => ElectricForce(speed, st);
+
+        public void Consume(double wheelForce, double speed, double dt, PowertrainState st) =>
+            DrainBattery(wheelForce, speed, dt, st);
+
+        public double ElectricForce(double speed, PowertrainState st)
+        {
+            if (st.EnergyKwh <= 0.0) return 0.0;
+            return Motor.PowerKw * 1000.0 / Math.Max(speed, SimConst.MotorBaseSpeed);
+        }
+
+        public void DrainBattery(double wheelForce, double speed, double dt, PowertrainState st)
+        {
+            double shaftKw = wheelForce * speed / SimConst.DrivelineEff / 1000.0;
+            st.EnergyKwh -= shaftKw * dt / 3600.0 * SimConst.EnergyUseScale;
+            if (st.EnergyKwh < 0.0) st.EnergyKwh = 0.0;
+        }
     }
 
     public sealed class HybridPowertrain : Powertrain, IHybridPowertrain
     {
-        public CombustionSpec Engine { get; }
-        public ElectricSpec Motor { get; }
+        private readonly CombustionEngine combustion;
+        private readonly ElectricMotor electric;
+
+        public CombustionSpec Engine => combustion.Engine;
+        public ElectricSpec Motor => electric.Motor;
 
         public HybridPowertrain(CombustionSpec engine, ElectricSpec motor)
         {
-            Engine = engine; Motor = motor;
+            combustion = new CombustionEngine(engine);
+            electric = new ElectricMotor(motor);
         }
 
         public override string Name => "Гибрид ДВС + электро";
-        public override double MassKg => EngineModel.MassKg(Engine) + EngineModel.FuelMassKg(Engine) + MotorModel.MassKg(Motor);
-        public override int CostRub => EngineModel.Cost(Engine) + MotorModel.Cost(Motor);
+        public override double MassKg => combustion.MassKg + electric.MassKg;
+        public override int CostRub => combustion.CostRub + electric.CostRub;
+
+        public double CombustionForce(double speed, PowertrainState st) => combustion.CombustionForce(speed, st);
+        public double ElectricForce(double speed, PowertrainState st) => electric.ElectricForce(speed, st);
+
+        public void BurnFuel(double wheelForce, double speed, double dt, PowertrainState st) =>
+            combustion.BurnFuel(wheelForce, speed, dt, st);
+
+        public void DrainBattery(double wheelForce, double speed, double dt, PowertrainState st) =>
+            electric.DrainBattery(wheelForce, speed, dt, st);
+
+        public double DriveForce(double speed, PowertrainState st)
+        {
+            return CombustionForce(speed, st) + ElectricForce(speed, st);
+        }
+
+        public void Consume(double wheelForce, double speed, double dt, PowertrainState st)
+        {
+            double fi = CombustionForce(speed, st);
+            double fe = ElectricForce(speed, st);
+            double total = fi + fe;
+            if (total <= 0.0) return;
+            BurnFuel(wheelForce * fi / total, speed, dt, st);
+            DrainBattery(wheelForce * fe / total, speed, dt, st);
+        }
     }
 
     // Трасса и проведение гонки
@@ -601,7 +611,7 @@ namespace DiamondKartCup.Core
         private readonly double spacing;
         private readonly double[] times;
         private readonly double startDelay;
-        public double TotalTime => startDelay + times[^1];
+        public double TotalTime => startDelay + times[times.Length - 1];
         private double TrackLength => spacing * (times.Length - 1);
 
         internal CompetitorRun(double spacing, double[] times, double startDelay = 0)
@@ -616,7 +626,7 @@ namespace DiamondKartCup.Core
         // Отставание по времени прохождения одной и той же точки круга.
         public double GapToLeader(double time, CompetitorRun leader)
         {
-            double elapsed = Math.Clamp(time, 0.0, TotalTime);
+            double elapsed = Limits.Clamp(time, 0.0, TotalTime);
             double distance = DistanceAt(elapsed);
             return Math.Max(0.0, elapsed - leader.TimeAtDistance(distance));
         }
@@ -629,9 +639,9 @@ namespace DiamondKartCup.Core
 
         public double DistanceAt(double time)
         {
-            double elapsed = time >= TotalTime ? times[^1] : time - startDelay;
+            double elapsed = time >= TotalTime ? times[times.Length - 1] : time - startDelay;
             if (elapsed <= 0) return 0;
-            if (elapsed >= times[^1]) return TrackLength;
+            if (elapsed >= times[times.Length - 1]) return TrackLength;
 
             int index = Array.BinarySearch(times, elapsed);
             if (index >= 0) return index * spacing;
@@ -727,7 +737,7 @@ namespace DiamondKartCup.Core
         public static double PickOpponentReaction(Random random) => random.Next(20, 36) / 100.0;
 
         public int LitLightsAt(double elapsed) => SignalTime.HasValue ? 0
-            : Math.Clamp((int)(elapsed / LightInterval), 0, LightCount);
+            : Math.Min(LightCount, Math.Max(0, (int)(elapsed / LightInterval)));
 
         public void Update(double elapsed, Func<double> showSignal = null)
         {
@@ -752,10 +762,24 @@ namespace DiamondKartCup.Core
         }
     }
 
-    internal sealed record RaceResult(double? PlayerTime, double? OpponentTime, double? PlayerReaction,
-        double? OpponentReaction, StartPenalty Penalty = StartPenalty.None)
+    internal sealed class RaceResult
     {
+        public double? PlayerTime { get; }
+        public double? OpponentTime { get; }
+        public double? PlayerReaction { get; }
+        public double? OpponentReaction { get; }
+        public StartPenalty Penalty { get; }
         public bool Won => Penalty == StartPenalty.None && PlayerTime <= OpponentTime;
+
+        public RaceResult(double? playerTime, double? opponentTime, double? playerReaction,
+            double? opponentReaction, StartPenalty penalty = StartPenalty.None)
+        {
+            PlayerTime = playerTime;
+            OpponentTime = opponentTime;
+            PlayerReaction = playerReaction;
+            OpponentReaction = opponentReaction;
+            Penalty = penalty;
+        }
     }
 
     internal sealed class RacePlayback
@@ -861,11 +885,19 @@ namespace DiamondKartCup.Core
         }
     }
 
-    internal sealed record CustomRaceSettings(int PlayerBudget, int OpponentBudget)
+    internal sealed class CustomRaceSettings
     {
         public const int MinimumBudget = 200000;
         public const int MaximumBudget = 600000;
         public const int BudgetDigits = 6;
+        public int PlayerBudget { get; }
+        public int OpponentBudget { get; }
+
+        public CustomRaceSettings(int playerBudget, int opponentBudget)
+        {
+            PlayerBudget = playerBudget;
+            OpponentBudget = opponentBudget;
+        }
 
         public static bool HasValidBudgetDigits(string text)
         {
@@ -886,8 +918,19 @@ namespace DiamondKartCup.Core
 
     // Подсказки и достижения
 
-    internal readonly record struct SetupEstimate(int PartCost, double PowerKw, double LapSeconds)
+    internal readonly struct SetupEstimate
     {
+        public int PartCost { get; }
+        public double PowerKw { get; }
+        public double LapSeconds { get; }
+
+        public SetupEstimate(int partCost, double powerKw, double lapSeconds)
+        {
+            PartCost = partCost;
+            PowerKw = powerKw;
+            LapSeconds = lapSeconds;
+        }
+
         public static SetupEstimate For(KartConfig kart, Track track, int partCost)
         {
             double icePower = kart.Ice == null ? 0 : EngineModel.PeakPowerKw(kart.Ice);
@@ -898,10 +941,20 @@ namespace DiamondKartCup.Core
 
     internal enum ImpactMagnitude { None, Slight, Moderate, Significant }
 
-    internal readonly record struct ParameterImpact(string Description, ImpactMagnitude Magnitude, bool Increased)
+    internal readonly struct ParameterImpact
     {
         public const int SignificantPercent = 10;
         public const int ModeratePercent = 3;
+        public string Description { get; }
+        public ImpactMagnitude Magnitude { get; }
+        public bool Increased { get; }
+
+        public ParameterImpact(string description, ImpactMagnitude magnitude, bool increased)
+        {
+            Description = description;
+            Magnitude = magnitude;
+            Increased = increased;
+        }
 
         public static ParameterImpact Compare(double current, double candidate)
         {
@@ -933,7 +986,19 @@ namespace DiamondKartCup.Core
 
     internal static class ParameterExamples
     {
-        public sealed record Comparison(string Heading, SetupEstimate Before, SetupEstimate After);
+        public sealed class Comparison
+        {
+            public string Heading { get; }
+            public SetupEstimate Before { get; }
+            public SetupEstimate After { get; }
+
+            public Comparison(string heading, SetupEstimate before, SetupEstimate after)
+            {
+                Heading = heading;
+                Before = before;
+                After = after;
+            }
+        }
 
         private static readonly Track Track = Track.Create(2.0);
         private static readonly Pilot Driver = new Pilot("", 85, 70);
@@ -1036,7 +1101,19 @@ namespace DiamondKartCup.Core
         FirstRace, FirstWin, Pro, Champion, Robot, ThreeElements, Hammertime, Schumacher, Economy, Goat
     }
 
-    internal sealed record Achievement(AchievementId Id, string Name, string Condition);
+    internal sealed class Achievement
+    {
+        public AchievementId Id { get; }
+        public string Name { get; }
+        public string Condition { get; }
+
+        public Achievement(AchievementId id, string name, string condition)
+        {
+            Id = id;
+            Name = name;
+            Condition = condition;
+        }
+    }
 
     internal sealed class AchievementProgress
     {
@@ -1091,7 +1168,7 @@ namespace DiamondKartCup.Core
                 if (RaceRating.For(true, player.TotalCost, opponent.TotalCost) == 'A')
                 {
                     if (difficulty is Difficulty level) topGrades.Add(level);
-                    if (topGrades.Count == Enum.GetValues<Difficulty>().Length) Unlock(AchievementId.Schumacher);
+                    if (topGrades.Count == Enum.GetValues(typeof(Difficulty)).Length) Unlock(AchievementId.Schumacher);
                     Unlock(AchievementId.Economy);
                 }
             }

@@ -1,10 +1,11 @@
 # Diamond Kart Cup
 
-Гоночная игра на C# и Windows Forms (.NET 8).
+Гоночная игра на C# и Windows Forms для .NET Framework 4.8.
 
 ## Запуск на Windows
 
-- Для работы с исходниками откройте `DiamondKartCup.csproj` в Visual Studio 2022 с .NET 8 SDK и компонентом «Разработка классических приложений .NET» и нажмите F5.
+- Для работы с исходниками установите в Visual Studio 2022 рабочую нагрузку «Разработка классических приложений .NET» и пакет нацеливания .NET Framework 4.8. Откройте `DiamondKartCup.csproj` и нажмите F5.
+- Сборка в конфигурации Release создаёт `bin\Release\DiamondKartCup.exe` и `DiamondKartCup.exe.config`. Для запуска на другом компьютере с Windows передайте эти файлы. На компьютере получателя нужна среда выполнения .NET Framework 4.8 или 4.8.1.
 
 ## Как играть
 
@@ -21,9 +22,17 @@
 
 В `Models.cs` находятся классы болида и силовых установок, симуляция, настройки и правила игры. В `Program.cs` находятся запуск и интерфейс.
 
-В проекте есть две диаграммы реальных классов — [силовые установки](Diagrams/Powertrain.svg) и [гараж, гонка и достижения](Diagrams/Game.svg). Их общий исходник [Classes.puml](Diagrams/Classes.puml) можно открыть в Обозревателе решений Visual Studio. Для экспорта обеих схем запустите из папки игры команду `java -jar "C:\Tools\plantuml.jar" -tsvg "Diagrams\Classes.puml"`, указав путь к своему `plantuml.jar`. Встроенный Class Designer (`.cd`) требует .NET Framework. Этот проект использует .NET 8, на котором гибрид реализует методы интерфейсов по умолчанию.
+### Диаграмма классов в Visual Studio
 
-В `Models.cs` интерфейсы `ICombustionEngine` и `IElectricMotor` наследуют `IPowertrain`. Интерфейс `IHybridPowertrain` наследует их оба и явно реализует `DriveForce` и `Consume`, разрешая конфликт ромбовидного наследования. Гибрид складывает тягу двигателей и распределяет расход по их вкладу.
+1. В Visual Studio Installer откройте «Изменить» → «Отдельные компоненты» и установите **Class Designer**.
+2. Откройте `DiamondKartCup.csproj`. В Обозревателе решений нажмите правой кнопкой на проект → «Добавить» → «Создать элемент» → **Class Diagram**. Создастся файл `.cd`.
+3. Откройте «Вид» → «Представление классов» и перетащите на диаграмму классы и интерфейсы из `DiamondKartCup.Core`. Для ромба добавьте `IPowertrain`, `ICombustionEngine`, `IElectricMotor` и `IHybridPowertrain`.
+
+Готовые схемы для отчёта доступны в SVG — [силовые установки](Diagrams/Powertrain.svg) и [гараж, гонка и достижения](Diagrams/Game.svg). Чтобы пересобрать их из [Classes.puml](Diagrams/Classes.puml), запустите из папки игры команду `java -jar "C:\Tools\plantuml.jar" -tsvg "Diagrams\Classes.puml"`, указав свой путь к `plantuml.jar`.
+
+### Силовые установки
+
+В `Models.cs` интерфейсы `ICombustionEngine` и `IElectricMotor` наследуют `IPowertrain`. Интерфейс `IHybridPowertrain` наследует их оба. Методы `DriveForce` и `Consume` реализованы в классах, поскольку .NET Framework 4.8 не поддерживает реализации в интерфейсах по умолчанию. `HybridPowertrain` обращается к `CombustionEngine` и `ElectricMotor`, складывает их тягу и распределяет расход по вкладу каждого двигателя.
 
 ```text
                     IPowertrain
@@ -51,7 +60,6 @@
 
 - Вызов `DriveForce` через `IPowertrain` для гибрида даёт сумму тяг двух установок. Вызов `Consume` уменьшает запасы топлива и заряда.
 - Копия турбированного ДВС сохраняет давление и обороты турбины. Операторы `++` и `--` учитывают диапазон параметра и меняют только выбранное поле.
-- Если убрать явные реализации в `IHybridPowertrain` в тестовой копии, компилятор выдаёт `CS8705` для обоих методов. У `IPowertrain` оказываются по две одинаково подходящие реализации.
 
 ## Трасса, бюджеты и оценки
 

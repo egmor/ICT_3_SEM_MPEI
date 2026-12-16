@@ -20,10 +20,7 @@ interface IElectricMotor {
     +ElectricForce(speed, state) : double
     +DrainBattery(force, speed, dt, state)
 }
-interface IHybridPowertrain {
-    IPowertrain.DriveForce(speed, state)
-    IPowertrain.Consume(force, speed, dt, state)
-}
+interface IHybridPowertrain
 
 abstract class Powertrain {
     +{abstract} Name : string
@@ -33,7 +30,10 @@ abstract class Powertrain {
 class CombustionEngine
 class TurboCombustionEngine
 class ElectricMotor
-class HybridPowertrain
+class HybridPowertrain {
+    +DriveForce(speed, state) : double
+    +Consume(force, speed, dt, state)
+}
 
 class CombustionSpec {
     +Stroke : EngineStroke
@@ -72,12 +72,12 @@ IHybridPowertrain <|.. HybridPowertrain
 CombustionSpec <|-- TurboCombustionSpec
 CombustionEngine --> CombustionSpec : Engine
 ElectricMotor --> ElectricSpec : Motor
-HybridPowertrain --> CombustionSpec : Engine
-HybridPowertrain --> ElectricSpec : Motor
+HybridPowertrain *-- CombustionEngine : combustion
+HybridPowertrain *-- ElectricMotor : electric
 
 note right of IHybridPowertrain
-  Обе ветви реализуют DriveForce и Consume.
-  Гибрид явно разрешает конфликт этих методов.
+  Обе ветви наследуют DriveForce и Consume.
+  В .NET Framework методы реализует класс HybridPowertrain.
 end note
 @enduml
 
