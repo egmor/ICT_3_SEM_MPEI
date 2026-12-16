@@ -106,13 +106,15 @@ namespace DiamondKartCup.UI
 
             var garage = new GarageScreen(session, workshop);
             garage.BackRequested += (s, e) => ShowMenu();
-            garage.RaceRequested += (s, e) =>
-            {
-                var race = new RaceScreen(session, random);
-                race.Finished += ShowResults;
-                Swap(race);
-            };
+            garage.RaceRequested += (s, e) => StartRace();
             Swap(garage);
+        }
+
+        private void StartRace()
+        {
+            var race = new RaceScreen(session, random);
+            race.Finished += ShowResults;
+            Swap(race);
         }
 
         private void ShowResults(RaceResult race)
@@ -121,6 +123,7 @@ namespace DiamondKartCup.UI
                 session.PlayerConfig, session.OpponentConfig);
             var result = new ResultScreen(session, race, earned);
             result.MenuRequested += (s, e) => ShowMenu();
+            result.ReplayRequested += (s, e) => StartRace();
             Swap(result);
         }
     }
@@ -1568,6 +1571,7 @@ namespace DiamondKartCup.UI
     internal sealed class ResultScreen : UserControl
     {
         public event EventHandler MenuRequested;
+        public event EventHandler ReplayRequested;
 
         public ResultScreen(GameSession session, RaceResult race, IReadOnlyList<Achievement> earned)
         {
@@ -1611,10 +1615,13 @@ namespace DiamondKartCup.UI
                 Theme.Place(this, unlocked, new Rectangle(55, 574, 1070, 42));
             }
 
-            var menu = Theme.Btn("Вернуться в меню", Theme.Accent, Theme.Fg, 15);
-            menu.Bounds = new Rectangle(410, 618, 360, 62);
+            var menu = Theme.Btn("Вернуться в меню", Theme.Card, Theme.Fg, 15);
             menu.Click += (s, e) => MenuRequested?.Invoke(this, EventArgs.Empty);
-            Controls.Add(menu);
+            Theme.Place(this, menu, new Rectangle(260, 618, 320, 62));
+
+            var replay = Theme.Btn("Сыграть снова", Theme.Accent, Theme.Fg, 15);
+            replay.Click += (s, e) => ReplayRequested?.Invoke(this, EventArgs.Empty);
+            Theme.Place(this, replay, new Rectangle(600, 618, 320, 62));
         }
 
         private static string FormatTime(double? seconds) =>
